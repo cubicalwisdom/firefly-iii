@@ -25,10 +25,24 @@ function injectAppKey(envContent, appKey) {
   return `APP_KEY=${appKey}\n${envContent}`;
 }
 
+function readAppKeyFromEnvContent(envContent) {
+  const match = envContent.match(/^APP_KEY=(.*)$/m);
+  if (!match) {
+    return null;
+  }
+
+  return match[1].replace(/\r$/, '') || null;
+}
+
+function readAppKeyFromEnvPath(envPath) {
+  return readAppKeyFromEnvContent(fs.readFileSync(envPath, 'utf8'));
+}
+
 function buildArtisanEnv(options) {
   return {
     ...process.env,
     APP_ENV: 'production',
+    APP_KEY: options.appKey,
     APP_URL: `http://127.0.0.1:${options.port}`,
     DB_CONNECTION: 'sqlite',
     DB_DATABASE: options.paths.sqlitePath,
@@ -72,9 +86,17 @@ async function preparePortableData(options) {
     fs.writeFileSync(options.paths.envPath, env);
   }
 
-  await runArtisan(options, ['migrate', '--seed', '--force', '--no-interaction']);
-  await runArtisan(options, ['firefly-iii:upgrade-database']);
-  await runArtisan(options, ['firefly-iii:laravel-passport-keys']);
+  const appKey = readAppKeyFromEnvPath(options.paths.envPath);
+  if (!appKey) {
+    const error = new Error('Portable env is missing APP_KEY');
+    error.phase = 'first-run';
+    throw error;
+  }
+
+  const artisanOptions = { ...options, appKey };
+  await runArtisan(artisanOptions, ['migrate', '--seed', '--force', '--no-interaction']);
+  await runArtisan(artisanOptions, ['firefly-iii:upgrade-database']);
+  await runArtisan(artisanOptions, ['firefly-iii:laravel-passport-keys']);
 }
 
 module.exports = { preparePortableData, renderEnvTemplate };

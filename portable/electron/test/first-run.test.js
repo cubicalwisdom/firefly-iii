@@ -45,11 +45,13 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
 
   await preparePortableData(options);
   const firstEnv = fs.readFileSync(envPath, 'utf8');
+  const appKey = firstEnv.match(/^APP_KEY=(.+)$/m)?.[1];
 
   assert.equal(fs.existsSync(path.join(tmp, 'database')), true);
   assert.equal(fs.existsSync(path.join(tmp, 'logs')), true);
   assert.equal(fs.existsSync(sqlitePath), true);
   assert.match(firstEnv, /APP_KEY=base64:[A-Za-z0-9+/]{43}=/);
+  assert.match(appKey, /^base64:[A-Za-z0-9+/]{43}=$/);
   assert.match(firstEnv, /APP_URL=http:\/\/127\.0\.0\.1:45678/);
   assert.match(firstEnv, new RegExp(`DB_DATABASE="${sqlitePath.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
   assert.deepEqual(commands.map((command) => command.args.join(' ')), [
@@ -61,6 +63,7 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
     assert.equal(command.env.DB_CONNECTION, 'sqlite');
     assert.equal(command.env.DB_DATABASE, sqlitePath);
     assert.equal(command.env.APP_URL, 'http://127.0.0.1:45678');
+    assert.equal(command.env.APP_KEY, appKey);
   }
 });
 
@@ -70,6 +73,7 @@ test('preparePortableData preserves existing env without regenerating app key', 
   const existingEnv = 'APP_KEY=base64:existing\nDB_DATABASE="existing.sqlite"\n';
   fs.writeFileSync(envPath, existingEnv);
 
+  const commands = [];
   const options = {
     paths: {
       dataRoot: tmp,
@@ -82,12 +86,52 @@ test('preparePortableData preserves existing env without regenerating app key', 
     },
     phpPath: 'C:/php/php.exe',
     port: 45679,
-    runCommand: async () => ({ exitCode: 0, stdout: '', stderr: '' })
+    runCommand: async (command) => {
+      commands.push(command);
+      return { exitCode: 0, stdout: '', stderr: '' };
+    }
   };
 
   await preparePortableData(options);
   await preparePortableData(options);
   assert.equal(fs.readFileSync(envPath, 'utf8'), existingEnv);
+  assert.equal(commands.length, 6);
+  for (const command of commands) {
+    assert.equal(command.env.APP_KEY, 'base64:existing');
+  }
+});
+
+test('preparePortableData rejects existing env without app key before running artisan', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-missing-app-key-'));
+  const envPath = path.join(tmp, '.env');
+  fs.writeFileSync(envPath, 'APP_URL=http://127.0.0.1:45681\nDB_DATABASE="existing.sqlite"\n');
+
+  const commands = [];
+  await assert.rejects(
+    () => preparePortableData({
+      paths: {
+        dataRoot: tmp,
+        databaseDir: path.join(tmp, 'database'),
+        logsDir: path.join(tmp, 'logs'),
+        envPath,
+        sqlitePath: path.join(tmp, 'database', 'firefly.sqlite'),
+        templateEnvPath: path.join(tmp, 'missing-template.example'),
+        repoRoot: tmp
+      },
+      phpPath: 'C:/php/php.exe',
+      port: 45681,
+      runCommand: async (command) => {
+        commands.push(command);
+        return { exitCode: 0, stdout: '', stderr: '' };
+      }
+    }),
+    (error) => {
+      assert.equal(error.phase, 'first-run');
+      assert.match(error.message, /APP_KEY/);
+      return true;
+    }
+  );
+  assert.equal(commands.length, 0);
 });
 
 test('runCommand resolves a failed result when executable is missing', async () => {
