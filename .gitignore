@@ -28,3 +28,10 @@ public/v1/js/webhooks
 resources/assets/v2/node_modules
 resources/assets/v2/build
 public/v2/i18n
+
+# portable Firefly III generated runtime data
+/portable-data/*
+!/portable-data/.gitkeep
+/portable/runtime/
+/portable/electron/node_modules/
+/portable/electron/npm-debug.log

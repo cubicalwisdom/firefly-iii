@@ -1,10 +1,13 @@
 {
     "scripts": {
-        "postinstall": "patch-package --error-on-fail"
+        "postinstall": "patch-package --error-on-fail",
+        "portable:dev": "npm --workspace portable/electron run dev",
+        "portable:test": "npm --workspace portable/electron test"
     },
     "workspaces": [
         "resources/assets/v1",
-        "resources/assets/v2"
+        "resources/assets/v2",
+        "portable/electron"
     ],
     "devDependencies": {
         "postcss": "^8.5.14"

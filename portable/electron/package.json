@@ -1,0 +1,15 @@
+{
+  "name": "@firefly-iii/portable-electron",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Electron shell for portable Firefly III.",
+  "main": "src/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "^39.2.6"
+  }
+}
