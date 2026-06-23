@@ -4,9 +4,18 @@ const test = require('node:test');
 
 const { isPortFree, pickPort } = require('../src/ports');
 
+async function findFreePort(host = '127.0.0.1') {
+  const server = net.createServer();
+  await new Promise((resolve) => server.listen(0, host, resolve));
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
 test('pickPort returns the preferred port when it is free', async () => {
-  const port = await pickPort({ preferredPort: 45871, host: '127.0.0.1' });
-  assert.equal(port, 45871);
+  const preferredPort = await findFreePort();
+  const port = await pickPort({ preferredPort, host: '127.0.0.1' });
+  assert.equal(port, preferredPort);
 });
 
 test('pickPort skips an occupied preferred port', async () => {
