@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 
 const { runCommand, tailText } = require('./command');
 
@@ -12,12 +13,38 @@ function renderEnvTemplate(template, values) {
     .replaceAll('{{SQLITE_PATH}}', normalizeEnvPath(values.sqlitePath));
 }
 
+function createAppKey() {
+  return `base64:${crypto.randomBytes(32).toString('base64')}`;
+}
+
+function injectAppKey(envContent, appKey) {
+  if (/^APP_KEY=/m.test(envContent)) {
+    return envContent.replace(/^APP_KEY=.*$/m, `APP_KEY=${appKey}`);
+  }
+
+  return `APP_KEY=${appKey}\n${envContent}`;
+}
+
+function buildArtisanEnv(options) {
+  return {
+    ...process.env,
+    APP_ENV: 'production',
+    APP_URL: `http://127.0.0.1:${options.port}`,
+    DB_CONNECTION: 'sqlite',
+    DB_DATABASE: options.paths.sqlitePath,
+    CACHE_DRIVER: 'file',
+    SESSION_DRIVER: 'file',
+    QUEUE_CONNECTION: 'sync',
+    MAIL_MAILER: 'log'
+  };
+}
+
 async function runArtisan(options, args) {
   const result = await (options.runCommand || runCommand)({
     executable: options.phpPath,
     args: ['artisan', ...args],
     cwd: options.paths.repoRoot,
-    env: { ...process.env, APP_ENV: 'production' }
+    env: buildArtisanEnv(options)
   });
 
   if (result.exitCode !== 0) {
@@ -38,14 +65,13 @@ async function preparePortableData(options) {
 
   if (!fs.existsSync(options.paths.envPath)) {
     const template = fs.readFileSync(options.paths.templateEnvPath, 'utf8');
-    const env = renderEnvTemplate(template, {
+    const env = injectAppKey(renderEnvTemplate(template, {
       appUrl: `http://127.0.0.1:${options.port}`,
       sqlitePath: options.paths.sqlitePath
-    });
+    }), createAppKey());
     fs.writeFileSync(options.paths.envPath, env);
   }
 
-  await runArtisan(options, ['key:generate', '--force']);
   await runArtisan(options, ['migrate', '--seed', '--force', '--no-interaction']);
   await runArtisan(options, ['firefly-iii:upgrade-database']);
   await runArtisan(options, ['firefly-iii:laravel-passport-keys']);

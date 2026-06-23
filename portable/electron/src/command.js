@@ -10,10 +10,21 @@ function runCommand(command) {
 
     let stdout = '';
     let stderr = '';
+    let settled = false;
 
-    child.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
-    child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
-    child.on('close', (exitCode) => { resolve({ exitCode, stdout, stderr }); });
+    child.stdout?.on('data', (chunk) => { stdout += chunk.toString(); });
+    child.stderr?.on('data', (chunk) => { stderr += chunk.toString(); });
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      stderr += error.message;
+      resolve({ exitCode: 1, stdout, stderr });
+    });
+    child.on('close', (exitCode) => {
+      if (settled) return;
+      settled = true;
+      resolve({ exitCode, stdout, stderr });
+    });
   });
 }
 
