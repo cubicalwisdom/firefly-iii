@@ -66,6 +66,14 @@ async function waitForHttp(url, options = {}) {
       if (result.statusCode >= 200 && result.statusCode < 500) {
         return { ok: true, statusCode: result.statusCode };
       }
+
+      if (result.statusCode >= 500) {
+        return {
+          ok: false,
+          statusCode: result.statusCode,
+          message: `HTTP status ${result.statusCode} received from ${url}.`
+        };
+      }
     } else if (result.error) {
       lastError = result.error;
     }
@@ -89,12 +97,20 @@ async function waitForHttp(url, options = {}) {
 }
 
 function startLaravel(options, spawnImpl = spawn) {
-  const child = spawnImpl(options.phpPath, createLaravelArgs(options.port), {
+  const platform = options.platform ?? process.platform;
+  const spawnOptions = {
     cwd: options.repoRoot,
     env: options.env || process.env,
     stdio: 'ignore',
     windowsHide: true
-  });
+  };
+
+  if (platform !== 'win32') {
+    spawnOptions.detached = true;
+  }
+
+  const child = spawnImpl(options.phpPath, createLaravelArgs(options.port), spawnOptions);
+  child.detached = spawnOptions.detached === true;
 
   child.startErrorPromise = new Promise((_, reject) => {
     child.once('error', (error) => {
@@ -153,12 +169,21 @@ function killWindowsProcessTree(child, spawnImpl) {
 function killProcessTree(child, signal, options = {}) {
   const platform = options.platform ?? process.platform;
   const spawnImpl = options.spawnImpl ?? spawn;
+  const processKill = options.processKill ?? process.kill;
 
   if (platform === 'win32') {
     return killWindowsProcessTree(child, spawnImpl);
   }
 
   const timeoutMs = options.timeoutMs ?? 5000;
+  const hasProcessGroup = child.detached === true && child.pid;
+  const signalProcess = (nextSignal) => {
+    if (hasProcessGroup) {
+      return processKill(-child.pid, nextSignal);
+    }
+
+    return child.kill(nextSignal);
+  };
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -191,7 +216,7 @@ function killProcessTree(child, signal, options = {}) {
       }
 
       try {
-        child.kill('SIGKILL');
+        signalProcess('SIGKILL');
       } catch (error) {
         if (error.code !== 'ESRCH') {
           cleanup();
@@ -204,7 +229,7 @@ function killProcessTree(child, signal, options = {}) {
     }, timeoutMs);
 
     try {
-      child.kill(signal);
+      signalProcess(signal);
     } catch (error) {
       if (error.code === 'ESRCH') {
         finish();

@@ -75,6 +75,30 @@ test('waitForHttp resolves when response headers arrive', async () => {
   }
 });
 
+test('waitForHttp returns promptly when 500 response headers arrive', async () => {
+  const server = http.createServer((request, response) => {
+    response.writeHead(500, { 'content-type': 'text/plain' });
+    response.flushHeaders();
+    setTimeout(() => response.end('failed'), 250);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+
+  try {
+    const startedAt = performance.now();
+    const result = await waitForHttp(`http://127.0.0.1:${port}/`, { timeoutMs: 500, intervalMs: 50 });
+    const elapsedMs = performance.now() - startedAt;
+
+    assert.equal(result.ok, false);
+    assert.equal(result.statusCode, 500);
+    assert.match(result.message, /500/);
+    assert.ok(elapsedMs < 150, `expected 500 response under 150ms, got ${elapsedMs}ms`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('waitForHttp times out for an unused localhost port', async () => {
   const port = await findUnusedPort();
 
@@ -101,6 +125,7 @@ test('startLaravel passes process options to spawn', () => {
     recorded.env = options.env;
     recorded.stdio = options.stdio;
     recorded.windowsHide = options.windowsHide;
+    recorded.detached = options.detached;
     return fakeChild;
   });
 
@@ -111,6 +136,30 @@ test('startLaravel passes process options to spawn', () => {
   assert.equal(recorded.env, env);
   assert.equal(recorded.windowsHide, true);
   assert.equal(recorded.stdio, 'ignore');
+  assert.equal(recorded.detached, undefined);
+});
+
+test('startLaravel starts detached on non-Windows platforms', () => {
+  const recorded = {};
+  const fakeChild = new EventEmitter();
+
+  const child = startLaravel({
+    phpPath: '/usr/bin/php',
+    port: 45123,
+    repoRoot: '/repo',
+    env: { APP_ENV: 'testing' },
+    platform: 'linux'
+  }, (executable, args, options) => {
+    recorded.executable = executable;
+    recorded.args = args;
+    recorded.options = options;
+    return fakeChild;
+  });
+
+  assert.equal(child, fakeChild);
+  assert.equal(recorded.executable, '/usr/bin/php');
+  assert.deepEqual(recorded.args, createLaravelArgs(45123));
+  assert.equal(recorded.options.detached, true);
 });
 
 test('startLaravel exposes a startup error promise', async () => {
@@ -159,6 +208,33 @@ test('stopLaravel kills the child process after timeout', async () => {
   await stopLaravel(child, { platform: 'linux', timeoutMs: 10 });
 
   assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
+});
+
+test('stopLaravel signals detached non-Windows process groups', async () => {
+  const calls = [];
+  const child = new EventEmitter();
+  child.pid = 4321;
+  child.detached = true;
+  child.kill = () => {
+    throw new Error('stopLaravel should signal the process group');
+  };
+
+  await stopLaravel(child, {
+    platform: 'linux',
+    timeoutMs: 10,
+    processKill: (pid, signal) => {
+      calls.push({ pid, signal });
+      if (signal === 'SIGKILL') {
+        setImmediate(() => child.emit('close', null, signal));
+      }
+      return true;
+    }
+  });
+
+  assert.deepEqual(calls, [
+    { pid: -4321, signal: 'SIGTERM' },
+    { pid: -4321, signal: 'SIGKILL' }
+  ]);
 });
 
 test('stopLaravel terminates the Windows process tree with taskkill', async () => {
