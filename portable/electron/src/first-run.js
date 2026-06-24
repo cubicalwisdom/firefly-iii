@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const path = require('node:path');
 
 const { runCommand, tailText } = require('./command');
 
@@ -10,7 +11,9 @@ function normalizeEnvPath(value) {
 function renderEnvTemplate(template, values) {
   return template
     .replaceAll('{{APP_URL}}', values.appUrl)
-    .replaceAll('{{SQLITE_PATH}}', normalizeEnvPath(values.sqlitePath));
+    .replaceAll('{{SQLITE_PATH}}', normalizeEnvPath(values.sqlitePath))
+    .replaceAll('{{STORAGE_PATH}}', normalizeEnvPath(values.storagePath))
+    .replaceAll('{{BOOTSTRAP_CACHE_PATH}}', normalizeEnvPath(values.bootstrapCachePath));
 }
 
 function createAppKey() {
@@ -46,6 +49,12 @@ function buildPortableEnv(options) {
     APP_ENV: 'production',
     APP_KEY: appKey,
     APP_URL: `http://127.0.0.1:${options.port}`,
+    LARAVEL_STORAGE_PATH: options.paths.storageRoot,
+    APP_SERVICES_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'services.php'),
+    APP_PACKAGES_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'packages.php'),
+    APP_CONFIG_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'config.php'),
+    APP_ROUTES_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'routes.php'),
+    APP_EVENTS_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'events.php'),
     DB_CONNECTION: 'sqlite',
     DB_DATABASE: options.paths.sqlitePath,
     CACHE_DRIVER: 'file',
@@ -73,17 +82,32 @@ async function runArtisan(options, args) {
   }
 }
 
+function pathJoin(root, fileName) {
+  return path.join(root, fileName);
+}
+
 async function preparePortableData(options) {
   fs.mkdirSync(options.paths.dataRoot, { recursive: true });
   fs.mkdirSync(options.paths.databaseDir, { recursive: true });
+  fs.mkdirSync(options.paths.storageRoot, { recursive: true });
+  fs.mkdirSync(options.paths.bootstrapCacheDir, { recursive: true });
+  fs.mkdirSync(options.paths.appStorageDir, { recursive: true });
+  fs.mkdirSync(options.paths.publicStorageDir, { recursive: true });
+  fs.mkdirSync(options.paths.cacheDir, { recursive: true });
+  fs.mkdirSync(options.paths.sessionsDir, { recursive: true });
+  fs.mkdirSync(options.paths.viewsDir, { recursive: true });
   fs.mkdirSync(options.paths.logsDir, { recursive: true });
+  fs.mkdirSync(options.paths.uploadsDir, { recursive: true });
+  fs.mkdirSync(options.paths.exportsDir, { recursive: true });
   fs.closeSync(fs.openSync(options.paths.sqlitePath, 'a'));
 
   if (!fs.existsSync(options.paths.envPath)) {
     const template = fs.readFileSync(options.paths.templateEnvPath, 'utf8');
     const env = injectAppKey(renderEnvTemplate(template, {
       appUrl: `http://127.0.0.1:${options.port}`,
-      sqlitePath: options.paths.sqlitePath
+      sqlitePath: options.paths.sqlitePath,
+      storagePath: options.paths.storageRoot,
+      bootstrapCachePath: options.paths.bootstrapCacheDir
     }), createAppKey());
     fs.writeFileSync(options.paths.envPath, env);
   }

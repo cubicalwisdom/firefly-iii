@@ -7,34 +7,57 @@ const test = require('node:test');
 const { runCommand } = require('../src/command');
 const { buildPortableEnv, preparePortableData, renderEnvTemplate } = require('../src/first-run');
 
+function createTestPaths(tmp, overrides = {}) {
+  const storageRoot = path.join(tmp, 'storage');
+  return {
+    dataRoot: tmp,
+    storageRoot,
+    bootstrapCacheDir: path.join(tmp, 'bootstrap-cache'),
+    databaseDir: path.join(tmp, 'database'),
+    logsDir: path.join(storageRoot, 'logs'),
+    appStorageDir: path.join(storageRoot, 'app'),
+    publicStorageDir: path.join(storageRoot, 'app', 'public'),
+    cacheDir: path.join(storageRoot, 'framework', 'cache', 'data'),
+    sessionsDir: path.join(storageRoot, 'framework', 'sessions'),
+    viewsDir: path.join(storageRoot, 'framework', 'views'),
+    uploadsDir: path.join(storageRoot, 'upload'),
+    exportsDir: path.join(storageRoot, 'export'),
+    envPath: path.join(tmp, '.env'),
+    sqlitePath: path.join(tmp, 'database', 'firefly.sqlite'),
+    templateEnvPath: path.join(tmp, 'env.portable.example'),
+    repoRoot: tmp,
+    ...overrides
+  };
+}
+
 test('renderEnvTemplate replaces portable tokens and preserves quoted sqlite path', () => {
-  const rendered = renderEnvTemplate('APP_URL={{APP_URL}}\nDB_DATABASE="{{SQLITE_PATH}}"\nAPP_KEY=\n', {
-    appUrl: 'http://127.0.0.1:45000',
-    sqlitePath: 'C:\\portable data\\firefly.sqlite'
-  });
+  const rendered = renderEnvTemplate(
+    'APP_URL={{APP_URL}}\nDB_DATABASE="{{SQLITE_PATH}}"\nLARAVEL_STORAGE_PATH="{{STORAGE_PATH}}"\nAPP_CONFIG_CACHE="{{BOOTSTRAP_CACHE_PATH}}/config.php"\nAPP_KEY=\n',
+    {
+      appUrl: 'http://127.0.0.1:45000',
+      sqlitePath: 'C:\\portable data\\firefly.sqlite',
+      storagePath: 'C:\\portable data\\storage',
+      bootstrapCachePath: 'C:\\portable data\\bootstrap-cache'
+    }
+  );
 
   assert.match(rendered, /APP_URL=http:\/\/127\.0\.0\.1:45000/);
   assert.match(rendered, /DB_DATABASE="C:\/portable data\/firefly\.sqlite"/);
+  assert.match(rendered, /LARAVEL_STORAGE_PATH="C:\/portable data\/storage"/);
+  assert.match(rendered, /APP_CONFIG_CACHE="C:\/portable data\/bootstrap-cache\/config\.php"/);
 });
 
 test('preparePortableData creates portable env and runs artisan with sqlite env', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-data-'));
-  const templateEnvPath = path.join(tmp, 'env.portable.example');
-  const envPath = path.join(tmp, '.env');
-  const sqlitePath = path.join(tmp, 'database', 'firefly.sqlite');
-  fs.writeFileSync(templateEnvPath, 'APP_KEY=\nAPP_URL={{APP_URL}}\nDB_DATABASE="{{SQLITE_PATH}}"\n');
+  const paths = createTestPaths(tmp);
+  const templateEnvPath = paths.templateEnvPath;
+  const envPath = paths.envPath;
+  const sqlitePath = paths.sqlitePath;
+  fs.writeFileSync(templateEnvPath, 'APP_KEY=\nAPP_URL={{APP_URL}}\nLARAVEL_STORAGE_PATH="{{STORAGE_PATH}}"\nAPP_CONFIG_CACHE="{{BOOTSTRAP_CACHE_PATH}}/config.php"\nDB_DATABASE="{{SQLITE_PATH}}"\n');
 
   const commands = [];
   const options = {
-    paths: {
-      dataRoot: tmp,
-      databaseDir: path.join(tmp, 'database'),
-      logsDir: path.join(tmp, 'logs'),
-      envPath,
-      sqlitePath,
-      templateEnvPath,
-      repoRoot: tmp
-    },
+    paths,
     phpPath: 'C:/php/php.exe',
     port: 45678,
     runCommand: async (command) => {
@@ -48,11 +71,20 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
   const appKey = firstEnv.match(/^APP_KEY=(.+)$/m)?.[1];
 
   assert.equal(fs.existsSync(path.join(tmp, 'database')), true);
-  assert.equal(fs.existsSync(path.join(tmp, 'logs')), true);
+  assert.equal(fs.existsSync(paths.storageRoot), true);
+  assert.equal(fs.existsSync(paths.bootstrapCacheDir), true);
+  assert.equal(fs.existsSync(paths.logsDir), true);
+  assert.equal(fs.existsSync(paths.cacheDir), true);
+  assert.equal(fs.existsSync(paths.sessionsDir), true);
+  assert.equal(fs.existsSync(paths.viewsDir), true);
+  assert.equal(fs.existsSync(paths.uploadsDir), true);
+  assert.equal(fs.existsSync(paths.exportsDir), true);
   assert.equal(fs.existsSync(sqlitePath), true);
   assert.match(firstEnv, /APP_KEY=base64:[A-Za-z0-9+/]{43}=/);
   assert.match(appKey, /^base64:[A-Za-z0-9+/]{43}=$/);
   assert.match(firstEnv, /APP_URL=http:\/\/127\.0\.0\.1:45678/);
+  assert.match(firstEnv, new RegExp(`LARAVEL_STORAGE_PATH="${paths.storageRoot.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+  assert.match(firstEnv, new RegExp(`APP_CONFIG_CACHE="${path.join(paths.bootstrapCacheDir, 'config.php').replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
   assert.match(firstEnv, new RegExp(`DB_DATABASE="${sqlitePath.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
   assert.deepEqual(commands.map((command) => command.args.join(' ')), [
     'artisan migrate --seed --force --no-interaction',
@@ -62,6 +94,9 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
   for (const command of commands) {
     assert.equal(command.env.DB_CONNECTION, 'sqlite');
     assert.equal(command.env.DB_DATABASE, sqlitePath);
+    assert.equal(command.env.LARAVEL_STORAGE_PATH, paths.storageRoot);
+    assert.equal(command.env.APP_CONFIG_CACHE, path.join(paths.bootstrapCacheDir, 'config.php'));
+    assert.equal(command.env.APP_ROUTES_CACHE, path.join(paths.bootstrapCacheDir, 'routes.php'));
     assert.equal(command.env.APP_URL, 'http://127.0.0.1:45678');
     assert.equal(command.env.APP_KEY, appKey);
   }
@@ -69,21 +104,25 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
 
 test('buildPortableEnv reads APP_KEY from portable env and includes chosen app url', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-portable-env-'));
-  const envPath = path.join(tmp, '.env');
-  const sqlitePath = path.join(tmp, 'database', 'firefly.sqlite');
+  const paths = createTestPaths(tmp);
+  const envPath = paths.envPath;
+  const sqlitePath = paths.sqlitePath;
   fs.writeFileSync(envPath, 'APP_KEY=base64:portable-key\r\n');
 
   const env = buildPortableEnv({
-    paths: {
-      envPath,
-      sqlitePath
-    },
+    paths,
     port: 45682
   });
 
   assert.equal(env.APP_ENV, 'production');
   assert.equal(env.APP_KEY, 'base64:portable-key');
   assert.equal(env.APP_URL, 'http://127.0.0.1:45682');
+  assert.equal(env.LARAVEL_STORAGE_PATH, paths.storageRoot);
+  assert.equal(env.APP_SERVICES_CACHE, path.join(paths.bootstrapCacheDir, 'services.php'));
+  assert.equal(env.APP_PACKAGES_CACHE, path.join(paths.bootstrapCacheDir, 'packages.php'));
+  assert.equal(env.APP_CONFIG_CACHE, path.join(paths.bootstrapCacheDir, 'config.php'));
+  assert.equal(env.APP_ROUTES_CACHE, path.join(paths.bootstrapCacheDir, 'routes.php'));
+  assert.equal(env.APP_EVENTS_CACHE, path.join(paths.bootstrapCacheDir, 'events.php'));
   assert.equal(env.DB_CONNECTION, 'sqlite');
   assert.equal(env.DB_DATABASE, sqlitePath);
   assert.equal(env.CACHE_DRIVER, 'file');
@@ -94,20 +133,16 @@ test('buildPortableEnv reads APP_KEY from portable env and includes chosen app u
 
 test('preparePortableData preserves existing env without regenerating app key', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-existing-env-'));
-  const envPath = path.join(tmp, '.env');
+  const paths = createTestPaths(tmp);
+  const envPath = paths.envPath;
   const existingEnv = 'APP_KEY=base64:existing\nDB_DATABASE="existing.sqlite"\n';
   fs.writeFileSync(envPath, existingEnv);
 
   const commands = [];
   const options = {
     paths: {
-      dataRoot: tmp,
-      databaseDir: path.join(tmp, 'database'),
-      logsDir: path.join(tmp, 'logs'),
-      envPath,
-      sqlitePath: path.join(tmp, 'database', 'firefly.sqlite'),
-      templateEnvPath: path.join(tmp, 'missing-template.example'),
-      repoRoot: tmp
+      ...paths,
+      templateEnvPath: path.join(tmp, 'missing-template.example')
     },
     phpPath: 'C:/php/php.exe',
     port: 45679,
@@ -128,20 +163,17 @@ test('preparePortableData preserves existing env without regenerating app key', 
 
 test('preparePortableData rejects existing env without app key before running artisan', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-missing-app-key-'));
-  const envPath = path.join(tmp, '.env');
+  const paths = createTestPaths(tmp);
+  const envPath = paths.envPath;
   fs.writeFileSync(envPath, 'APP_URL=http://127.0.0.1:45681\nDB_DATABASE="existing.sqlite"\n');
 
   const commands = [];
   await assert.rejects(
     () => preparePortableData({
       paths: {
-        dataRoot: tmp,
-        databaseDir: path.join(tmp, 'database'),
-        logsDir: path.join(tmp, 'logs'),
+        ...paths,
         envPath,
-        sqlitePath: path.join(tmp, 'database', 'firefly.sqlite'),
         templateEnvPath: path.join(tmp, 'missing-template.example'),
-        repoRoot: tmp
       },
       phpPath: 'C:/php/php.exe',
       port: 45681,
@@ -175,19 +207,15 @@ test('runCommand resolves a failed result when executable is missing', async () 
 
 test('preparePortableData wraps failing artisan command with first-run phase and tailed output', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-failing-command-'));
-  const templateEnvPath = path.join(tmp, 'env.portable.example');
+  const paths = createTestPaths(tmp);
+  const templateEnvPath = paths.templateEnvPath;
   fs.writeFileSync(templateEnvPath, 'APP_KEY=\nAPP_URL={{APP_URL}}\nDB_DATABASE="{{SQLITE_PATH}}"\n');
 
   await assert.rejects(
     () => preparePortableData({
       paths: {
-        dataRoot: tmp,
-        databaseDir: path.join(tmp, 'database'),
-        logsDir: path.join(tmp, 'logs'),
-        envPath: path.join(tmp, '.env'),
-        sqlitePath: path.join(tmp, 'database', 'firefly.sqlite'),
+        ...paths,
         templateEnvPath,
-        repoRoot: tmp
       },
       phpPath: 'C:/php/php.exe',
       port: 45680,

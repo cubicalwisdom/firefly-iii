@@ -1,10 +1,11 @@
 const path = require('node:path');
 
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 
 const { createHealthCheckError, createPhaseError } = require('./boot-diagnostics');
 const { renderErrorPage } = require('./error-page');
 const { buildPortableEnv, preparePortableData } = require('./first-run');
+const { installNavigationPolicy } = require('./navigation-policy');
 const { createPaths } = require('./paths');
 const { pickPort } = require('./ports');
 const { resolvePhpRuntime } = require('./runtime');
@@ -143,6 +144,7 @@ async function boot() {
 
     laravelProcess.markStartupCompleted();
     currentAppUrl = appUrl;
+    installNavigationPolicy(mainWindow, appUrl, shell);
     await mainWindow.loadURL(appUrl);
   } catch (error) {
     if (isIntentionalShutdown) {
@@ -168,6 +170,7 @@ app.on('activate', () => {
 
   mainWindow = createWindow();
   if (currentAppUrl) {
+    installNavigationPolicy(mainWindow, currentAppUrl, shell);
     mainWindow.loadURL(currentAppUrl).catch((error) => {
       showErrorPage(error).catch(console.error);
     });

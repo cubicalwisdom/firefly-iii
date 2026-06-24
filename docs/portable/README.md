@@ -44,7 +44,7 @@ Generated portable data lives under:
 portable-data/
 ```
 
-This includes the generated `.env`, SQLite database, and wrapper logs. Generated data is ignored by git.
+This includes the generated `.env`, SQLite database, Laravel storage files, logs, uploads, exports, sessions, cache files, compiled views, Passport keys, and Laravel bootstrap cache files. Generated data is ignored by git.
 
 ## URL And API
 
