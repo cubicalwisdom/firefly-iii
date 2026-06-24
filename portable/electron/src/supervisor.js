@@ -115,6 +115,11 @@ function startLaravel(options, spawnImpl = spawn) {
 
   const child = spawnImpl(options.phpPath, createLaravelArgs(options.port), spawnOptions);
   child.detached = spawnOptions.detached === true;
+  let startupCompleted = false;
+
+  child.markStartupCompleted = () => {
+    startupCompleted = true;
+  };
 
   child.startErrorPromise = new Promise((_, reject) => {
     child.once('error', (error) => {
@@ -123,6 +128,30 @@ function startLaravel(options, spawnImpl = spawn) {
     });
   });
   child.startErrorPromise.catch(() => {});
+
+  child.exitPromise = new Promise((_, reject) => {
+    let settled = false;
+
+    const rejectIfStartupIncomplete = (exitCode, signal) => {
+      if (settled || startupCompleted) {
+        return;
+      }
+
+      settled = true;
+      child.removeListener('exit', rejectIfStartupIncomplete);
+      child.removeListener('close', rejectIfStartupIncomplete);
+
+      const error = new Error('Laravel process exited before startup completed');
+      error.phase = 'startup';
+      error.exitCode = exitCode;
+      error.signal = signal;
+      reject(error);
+    };
+
+    child.once('exit', rejectIfStartupIncomplete);
+    child.once('close', rejectIfStartupIncomplete);
+  });
+  child.exitPromise.catch(() => {});
 
   return child;
 }
@@ -244,10 +273,15 @@ function killProcessTree(child, signal, options = {}) {
   });
 }
 
+function hasChildExited(child) {
+  return child.exitCode !== undefined && child.exitCode !== null
+    || child.signalCode !== undefined && child.signalCode !== null;
+}
+
 function stopLaravel(child, options = {}) {
   const platform = options.platform ?? process.platform;
 
-  if (!child) {
+  if (!child || hasChildExited(child)) {
     return Promise.resolve();
   }
 

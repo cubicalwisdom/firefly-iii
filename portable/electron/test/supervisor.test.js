@@ -219,6 +219,28 @@ test('startLaravel exposes a startup error promise', async () => {
   assert.equal(child.startError, error);
 });
 
+test('startLaravel rejects exitPromise when Laravel exits before startup completes', async () => {
+  const fakeChild = new EventEmitter();
+  const child = startLaravel({
+    phpPath: 'C:\\php\\php.exe',
+    port: 45123,
+    repoRoot: 'C:\\repo',
+    env: { APP_ENV: 'testing' }
+  }, () => fakeChild);
+
+  const rejection = assert.rejects(child.exitPromise, (actual) => {
+    assert.equal(actual.message, 'Laravel process exited before startup completed');
+    assert.equal(actual.phase, 'startup');
+    assert.equal(actual.exitCode, 7);
+    assert.equal(actual.signal, null);
+    return true;
+  });
+
+  fakeChild.emit('exit', 7, null);
+
+  await rejection;
+});
+
 test('stopLaravel terminates the child process', async () => {
   const signals = [];
   const child = new EventEmitter();
@@ -309,6 +331,16 @@ test('stopLaravel does not trust child.killed as process exit', async () => {
   await stopLaravel(child, { platform: 'linux', timeoutMs: 100 });
 
   assert.deepEqual(signals, ['SIGTERM']);
+});
+
+test('stopLaravel resolves without signaling when the child already exited', async () => {
+  const child = new EventEmitter();
+  child.exitCode = 7;
+  child.kill = () => {
+    throw new Error('stopLaravel should not signal an exited child');
+  };
+
+  await stopLaravel(child, { platform: 'linux', timeoutMs: 10 });
 });
 
 test('stopLaravel terminates the Windows process tree with taskkill', async () => {

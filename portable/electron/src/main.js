@@ -62,10 +62,32 @@ async function showErrorPage(error, diagnostics = {}) {
   await mainWindow.loadURL(toDataUrl(renderErrorPage(diagnosticError)));
 }
 
+async function cleanupFailedBootProcess(processToStop) {
+  if (!processToStop || laravelProcess !== processToStop) {
+    return;
+  }
+
+  laravelProcess = null;
+
+  try {
+    await stopLaravel(processToStop);
+  } catch (error) {
+    console.error('Failed to stop Laravel process after boot failure', error);
+  }
+}
+
 function createPhaseError(phase, message, diagnostics = {}) {
   const error = new Error(message);
   error.phase = phase;
   return addDiagnostics(error, diagnostics);
+}
+
+function rethrowStartupError(error) {
+  if (error.phase === undefined) {
+    error.phase = 'startup';
+  }
+
+  throw error;
 }
 
 async function boot() {
@@ -104,17 +126,13 @@ async function boot() {
       env: buildPortableEnv({ paths, port })
     });
 
-    const startupError = laravelProcess.startErrorPromise.catch((error) => {
-      if (error.phase === undefined) {
-        error.phase = 'startup';
-      }
-
-      throw error;
-    });
+    const startupError = laravelProcess.startErrorPromise.catch(rethrowStartupError);
+    const startupExit = laravelProcess.exitPromise.catch(rethrowStartupError);
 
     const health = await Promise.race([
       waitForHttp(appUrl, { timeoutMs: 30000, intervalMs: 250 }),
-      startupError
+      startupError,
+      startupExit
     ]);
 
     if (!health?.ok) {
@@ -125,9 +143,11 @@ async function boot() {
       });
     }
 
+    laravelProcess.markStartupCompleted();
     currentAppUrl = appUrl;
     await mainWindow.loadURL(appUrl);
   } catch (error) {
+    await cleanupFailedBootProcess(laravelProcess);
     await showErrorPage(error, {
       phpPath,
       dataRoot: paths.dataRoot
