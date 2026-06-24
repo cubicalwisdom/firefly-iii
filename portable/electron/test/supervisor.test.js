@@ -108,6 +108,42 @@ test('waitForHttp times out for an unused localhost port', async () => {
   assert.match(result.message, /Timed out/);
 });
 
+test('waitForHttp enforces an absolute timeout before response headers', async () => {
+  const sockets = new Set();
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.on('error', () => {});
+    socket.write('HTTP/1.1 ');
+    const interval = setInterval(() => {
+      if (!socket.destroyed) {
+        socket.write(' ');
+      }
+    }, 20);
+    socket.on('close', () => {
+      clearInterval(interval);
+      sockets.delete(socket);
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+
+  try {
+    const startedAt = performance.now();
+    const result = await waitForHttp(`http://127.0.0.1:${port}/`, { timeoutMs: 80, intervalMs: 10 });
+    const elapsedMs = performance.now() - startedAt;
+
+    assert.equal(result.ok, false);
+    assert.match(result.message, /Timed out/);
+    assert.ok(elapsedMs < 180, `expected absolute timeout under 180ms, got ${elapsedMs}ms`);
+  } finally {
+    for (const socket of sockets) {
+      socket.destroy();
+    }
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('startLaravel passes process options to spawn', () => {
   const recorded = {};
   const fakeChild = new EventEmitter();
@@ -202,12 +238,35 @@ test('stopLaravel kills the child process after timeout', async () => {
   const child = new EventEmitter();
   child.kill = (signal) => {
     signals.push(signal);
+    if (signal === 'SIGKILL') {
+      setImmediate(() => child.emit('close', 0, signal));
+    }
     return true;
   };
 
   await stopLaravel(child, { platform: 'linux', timeoutMs: 10 });
 
   assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
+});
+
+test('stopLaravel waits for close after forced non-Windows kill', async () => {
+  const events = [];
+  const child = new EventEmitter();
+  child.kill = (signal) => {
+    events.push(`kill:${signal}`);
+    if (signal === 'SIGKILL') {
+      setTimeout(() => {
+        events.push('close');
+        child.emit('close', 0, signal);
+      }, 20);
+    }
+    return true;
+  };
+
+  await stopLaravel(child, { platform: 'linux', timeoutMs: 10 });
+  events.push('resolved');
+
+  assert.deepEqual(events, ['kill:SIGTERM', 'kill:SIGKILL', 'close', 'resolved']);
 });
 
 test('stopLaravel signals detached non-Windows process groups', async () => {
@@ -235,6 +294,21 @@ test('stopLaravel signals detached non-Windows process groups', async () => {
     { pid: -4321, signal: 'SIGTERM' },
     { pid: -4321, signal: 'SIGKILL' }
   ]);
+});
+
+test('stopLaravel does not trust child.killed as process exit', async () => {
+  const signals = [];
+  const child = new EventEmitter();
+  child.killed = true;
+  child.kill = (signal) => {
+    signals.push(signal);
+    setImmediate(() => child.emit('close', 0, signal));
+    return true;
+  };
+
+  await stopLaravel(child, { platform: 'linux', timeoutMs: 100 });
+
+  assert.deepEqual(signals, ['SIGTERM']);
 });
 
 test('stopLaravel terminates the Windows process tree with taskkill', async () => {

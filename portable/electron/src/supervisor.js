@@ -18,6 +18,7 @@ function requestHttp(url, timeoutMs) {
   return new Promise((resolve) => {
     let settled = false;
     let request = null;
+    let timeout = null;
 
     const finish = (result) => {
       if (settled) {
@@ -25,6 +26,9 @@ function requestHttp(url, timeoutMs) {
       }
 
       settled = true;
+      if (timeout) {
+        clearTimeout(timeout);
+      }
       resolve(result);
 
       if (request) {
@@ -43,9 +47,9 @@ function requestHttp(url, timeoutMs) {
       finish({ error });
     });
 
-    request.setTimeout(timeoutMs, () => {
+    timeout = setTimeout(() => {
       finish({ error: new Error(`Timed out requesting ${url}`) });
-    });
+    }, timeoutMs);
   });
 }
 
@@ -224,8 +228,6 @@ function killProcessTree(child, signal, options = {}) {
           return;
         }
       }
-
-      finish();
     }, timeoutMs);
 
     try {
@@ -245,7 +247,7 @@ function killProcessTree(child, signal, options = {}) {
 function stopLaravel(child, options = {}) {
   const platform = options.platform ?? process.platform;
 
-  if (!child || (child.killed && platform !== 'win32')) {
+  if (!child) {
     return Promise.resolve();
   }
 
