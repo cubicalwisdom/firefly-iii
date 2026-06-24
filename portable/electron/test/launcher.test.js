@@ -1,0 +1,42 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const repoRoot = path.resolve(__dirname, '..', '..', '..');
+const launcherBat = path.join(repoRoot, 'Start Firefly III Portable.bat');
+const launcherScript = path.join(repoRoot, 'portable', 'scripts', 'launch-portable.ps1');
+
+test('clickable launcher bat delegates to the portable PowerShell launcher', () => {
+  const content = fs.readFileSync(launcherBat, 'utf8');
+
+  assert.match(content, /Firefly III Portable Launcher/);
+  assert.match(content, /portable\\scripts\\launch-portable\.ps1/);
+  assert.match(content, /-ExecutionPolicy Bypass/);
+  assert.match(content, /pause/);
+});
+
+test('PowerShell launcher installs runtimes and starts the Electron wrapper', () => {
+  const content = fs.readFileSync(launcherScript, 'utf8');
+
+  assert.match(content, /function Install-PortablePhp/);
+  assert.match(content, /function Initialize-PhpIni/);
+  assert.match(content, /function New-MinimalPhpIni/);
+  assert.match(content, /function Install-PortableNode/);
+  assert.match(content, /function Install-Composer/);
+  assert.match(content, /function Install-ProjectDependencies/);
+  assert.match(content, /function Build-FrontendAssets/);
+  assert.match(content, /function Start-PortableFirefly/);
+  assert.match(content, /FIREFLY_PORTABLE_PHP/);
+  assert.match(content, /composer\.phar/);
+  assert.match(content, /npm --workspace portable\/electron run dev/);
+  assert.match(content, /resources\/assets\/v2/);
+  assert.match(content, /public\\build\\manifest\.json/);
+});
+
+test('PowerShell launcher expands extracted runtime files with wildcard Path copy', () => {
+  const content = fs.readFileSync(launcherScript, 'utf8');
+
+  assert.match(content, /Copy-Item -Path \(Join-Path \$extractedPhp\.DirectoryName '\*'\)/);
+  assert.match(content, /Copy-Item -Path \(Join-Path \$extractedNode\.DirectoryName '\*'\)/);
+});

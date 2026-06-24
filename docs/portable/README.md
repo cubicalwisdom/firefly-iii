@@ -32,6 +32,16 @@ portable/runtime/php/php.exe
 
 ## Start The Wrapper
 
+Double-click this file from the repository root:
+
+```text
+Start Firefly III Portable.bat
+```
+
+The launcher installs or reuses portable PHP, Node.js, Composer, project dependencies, and frontend assets before opening the Electron wrapper.
+
+For development, you can still run:
+
 ```powershell
 .\portable\scripts\start-dev.ps1
 ```
