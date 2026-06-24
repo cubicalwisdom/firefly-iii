@@ -113,7 +113,7 @@ test('startLaravel passes process options to spawn', () => {
   assert.equal(recorded.stdio, 'ignore');
 });
 
-test('startLaravel stores spawn errors on the child', () => {
+test('startLaravel exposes a startup error promise', async () => {
   const fakeChild = new EventEmitter();
   const child = startLaravel({
     phpPath: 'missing-php',
@@ -126,6 +126,11 @@ test('startLaravel stores spawn errors on the child', () => {
   fakeChild.emit('error', error);
 
   assert.equal(child, fakeChild);
+  await assert.rejects(child.startErrorPromise, (actual) => {
+    assert.equal(actual, error);
+    assert.match(actual.message, /missing-php/);
+    return true;
+  });
   assert.equal(child.startError, error);
 });
 
@@ -179,4 +184,39 @@ test('stopLaravel terminates the Windows process tree with taskkill', async () =
   assert.deepEqual(calls[0].args, ['/PID', '1234', '/T', '/F']);
   assert.equal(calls[0].options.windowsHide, true);
   assert.equal(calls[0].options.stdio, 'ignore');
+});
+
+test('stopLaravel on win32 rejects when taskkill exits nonzero', async () => {
+  const child = new EventEmitter();
+  child.pid = 1234;
+
+  await assert.rejects(stopLaravel(child, {
+    platform: 'win32',
+    spawnImpl: () => {
+      const taskkill = new EventEmitter();
+      setImmediate(() => {
+        taskkill.emit('exit', 7);
+        taskkill.emit('close', 0);
+      });
+      return taskkill;
+    }
+  }), /taskkill exit code 7/);
+});
+
+test('stopLaravel on win32 rejects when taskkill emits error', async () => {
+  const child = new EventEmitter();
+  child.pid = 1234;
+  const error = new Error('taskkill unavailable');
+
+  await assert.rejects(stopLaravel(child, {
+    platform: 'win32',
+    spawnImpl: () => {
+      const taskkill = new EventEmitter();
+      setImmediate(() => taskkill.emit('error', error));
+      return taskkill;
+    }
+  }), (actual) => {
+    assert.equal(actual, error);
+    return true;
+  });
 });

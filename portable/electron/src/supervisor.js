@@ -96,9 +96,13 @@ function startLaravel(options, spawnImpl = spawn) {
     windowsHide: true
   });
 
-  child.once('error', (error) => {
-    child.startError = error;
+  child.startErrorPromise = new Promise((_, reject) => {
+    child.once('error', (error) => {
+      child.startError = error;
+      reject(error);
+    });
   });
+  child.startErrorPromise.catch(() => {});
 
   return child;
 }
@@ -108,15 +112,18 @@ function killWindowsProcessTree(child, spawnImpl) {
     return Promise.resolve();
   }
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let settled = false;
-    const finish = () => {
+    const finish = (callback, value) => {
       if (settled) {
         return;
       }
 
       settled = true;
-      resolve();
+      taskkill.removeListener('error', onError);
+      taskkill.removeListener('exit', onExit);
+      taskkill.removeListener('close', onExit);
+      callback(value);
     };
 
     const taskkill = spawnImpl('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
@@ -124,9 +131,22 @@ function killWindowsProcessTree(child, spawnImpl) {
       windowsHide: true
     });
 
-    taskkill.once('error', finish);
-    taskkill.once('exit', finish);
-    taskkill.once('close', finish);
+    const onError = (error) => {
+      finish(reject, error);
+    };
+
+    const onExit = (code) => {
+      if (code === 0) {
+        finish(resolve);
+        return;
+      }
+
+      finish(reject, new Error(`taskkill exit code ${code}`));
+    };
+
+    taskkill.once('error', onError);
+    taskkill.once('exit', onExit);
+    taskkill.once('close', onExit);
   });
 }
 
