@@ -156,26 +156,33 @@ function startLaravel(options, spawnImpl = spawn) {
 
   child.exitPromise = new Promise((_, reject) => {
     let settled = false;
+    let exitCode = null;
+    let signalCode = null;
 
-    const rejectIfStartupIncomplete = (exitCode, signal) => {
+    const rememberExit = (code, signal) => {
+      exitCode = code;
+      signalCode = signal;
+    };
+
+    const rejectIfStartupIncomplete = (code, signal) => {
       if (settled || startupCompleted) {
         return;
       }
 
       settled = true;
-      child.removeListener('exit', rejectIfStartupIncomplete);
+      child.removeListener('exit', rememberExit);
       child.removeListener('close', rejectIfStartupIncomplete);
 
       const error = new Error('Laravel process exited before startup completed');
       error.phase = 'startup';
-      error.exitCode = exitCode;
-      error.signal = signal;
+      error.exitCode = exitCode ?? code;
+      error.signal = signalCode ?? signal;
       error.stdout = child.stdoutTail;
       error.stderr = child.stderrTail;
       reject(error);
     };
 
-    child.once('exit', rejectIfStartupIncomplete);
+    child.once('exit', rememberExit);
     child.once('close', rejectIfStartupIncomplete);
   });
   child.exitPromise.catch(() => {});

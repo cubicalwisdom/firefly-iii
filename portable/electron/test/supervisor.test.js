@@ -237,6 +237,7 @@ test('startLaravel rejects exitPromise when Laravel exits before startup complet
   });
 
   fakeChild.emit('exit', 7, null);
+  fakeChild.emit('close', 7, null);
 
   await rejection;
 });
@@ -262,6 +263,34 @@ test('startLaravel attaches captured stdout and stderr to startup exit errors', 
   fakeChild.stdout.emit('data', Buffer.from('Laravel development server started\n'));
   fakeChild.stderr.emit('data', 'Could not open input file: artisan\n');
   fakeChild.emit('exit', 1, null);
+  fakeChild.emit('close', 1, null);
+
+  await rejection;
+});
+
+test('startLaravel waits for close before building startup exit diagnostics', async () => {
+  const fakeChild = new EventEmitter();
+  fakeChild.stdout = new EventEmitter();
+  fakeChild.stderr = new EventEmitter();
+  const child = startLaravel({
+    phpPath: 'C:\\php\\php.exe',
+    port: 45123,
+    repoRoot: 'C:\\repo',
+    env: { APP_ENV: 'testing' }
+  }, () => fakeChild);
+
+  const rejection = assert.rejects(child.exitPromise, (actual) => {
+    assert.equal(actual.exitCode, 1);
+    assert.equal(actual.signal, null);
+    assert.match(actual.stdout, /late stdout/);
+    assert.match(actual.stderr, /late stderr/);
+    return true;
+  });
+
+  fakeChild.emit('exit', 1, null);
+  fakeChild.stdout.emit('data', Buffer.from('late stdout\n'));
+  fakeChild.stderr.emit('data', Buffer.from('late stderr\n'));
+  fakeChild.emit('close', 1, null);
 
   await rejection;
 });
@@ -295,6 +324,7 @@ test('startLaravel keeps bounded stdout and stderr tails', async () => {
   fakeChild.stdout.emit('data', stdoutPrefix + 'x'.repeat(4100) + stdoutTail);
   fakeChild.stderr.emit('data', stderrPrefix + 'y'.repeat(4100) + stderrTail);
   fakeChild.emit('exit', 1, null);
+  fakeChild.emit('close', 1, null);
 
   await rejection;
 });
