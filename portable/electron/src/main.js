@@ -2,6 +2,7 @@ const path = require('node:path');
 
 const { app, BrowserWindow } = require('electron');
 
+const { createHealthCheckError, createPhaseError } = require('./boot-diagnostics');
 const { renderErrorPage } = require('./error-page');
 const { buildPortableEnv, preparePortableData } = require('./first-run');
 const { createPaths } = require('./paths');
@@ -14,6 +15,7 @@ let laravelProcess = null;
 let currentAppUrl = null;
 let booting = false;
 let isQuittingAfterStop = false;
+let isIntentionalShutdown = false;
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -76,12 +78,6 @@ async function cleanupFailedBootProcess(processToStop) {
   }
 }
 
-function createPhaseError(phase, message, diagnostics = {}) {
-  const error = new Error(message);
-  error.phase = phase;
-  return addDiagnostics(error, diagnostics);
-}
-
 function rethrowStartupError(error) {
   if (error.phase === undefined) {
     error.phase = 'startup';
@@ -136,10 +132,12 @@ async function boot() {
     ]);
 
     if (!health?.ok) {
-      throw createPhaseError('health-check', health?.message || `Firefly III did not become available at ${appUrl}.`, {
+      throw createHealthCheckError({
+        health,
+        appUrl,
         phpPath,
         dataRoot: paths.dataRoot,
-        statusCode: health?.statusCode
+        laravelProcess
       });
     }
 
@@ -147,6 +145,10 @@ async function boot() {
     currentAppUrl = appUrl;
     await mainWindow.loadURL(appUrl);
   } catch (error) {
+    if (isIntentionalShutdown) {
+      return;
+    }
+
     await cleanupFailedBootProcess(laravelProcess);
     await showErrorPage(error, {
       phpPath,
@@ -189,6 +191,7 @@ app.on('before-quit', async (event) => {
   }
 
   event.preventDefault();
+  isIntentionalShutdown = true;
   const processToStop = laravelProcess;
   laravelProcess = null;
 
