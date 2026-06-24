@@ -171,7 +171,7 @@ test('startLaravel passes process options to spawn', () => {
   assert.equal(recorded.cwd, 'C:\\repo');
   assert.equal(recorded.env, env);
   assert.equal(recorded.windowsHide, true);
-  assert.equal(recorded.stdio, 'ignore');
+  assert.deepEqual(recorded.stdio, ['ignore', 'pipe', 'pipe']);
   assert.equal(recorded.detached, undefined);
 });
 
@@ -237,6 +237,64 @@ test('startLaravel rejects exitPromise when Laravel exits before startup complet
   });
 
   fakeChild.emit('exit', 7, null);
+
+  await rejection;
+});
+
+test('startLaravel attaches captured stdout and stderr to startup exit errors', async () => {
+  const fakeChild = new EventEmitter();
+  fakeChild.stdout = new EventEmitter();
+  fakeChild.stderr = new EventEmitter();
+  const child = startLaravel({
+    phpPath: 'C:\\php\\php.exe',
+    port: 45123,
+    repoRoot: 'C:\\repo',
+    env: { APP_ENV: 'testing' }
+  }, () => fakeChild);
+
+  const rejection = assert.rejects(child.exitPromise, (actual) => {
+    assert.equal(actual.message, 'Laravel process exited before startup completed');
+    assert.match(actual.stdout, /Laravel development server started/);
+    assert.match(actual.stderr, /Could not open input file/);
+    return true;
+  });
+
+  fakeChild.stdout.emit('data', Buffer.from('Laravel development server started\n'));
+  fakeChild.stderr.emit('data', 'Could not open input file: artisan\n');
+  fakeChild.emit('exit', 1, null);
+
+  await rejection;
+});
+
+test('startLaravel keeps bounded stdout and stderr tails', async () => {
+  const fakeChild = new EventEmitter();
+  fakeChild.stdout = new EventEmitter();
+  fakeChild.stderr = new EventEmitter();
+  const child = startLaravel({
+    phpPath: 'C:\\php\\php.exe',
+    port: 45123,
+    repoRoot: 'C:\\repo',
+    env: { APP_ENV: 'testing' }
+  }, () => fakeChild);
+
+  const stdoutPrefix = 'stdout-prefix:';
+  const stderrPrefix = 'stderr-prefix:';
+  const stdoutTail = 'stdout-tail';
+  const stderrTail = 'stderr-tail';
+
+  const rejection = assert.rejects(child.exitPromise, (actual) => {
+    assert.equal(actual.stdout.length, 4000);
+    assert.equal(actual.stderr.length, 4000);
+    assert.equal(actual.stdout.includes(stdoutPrefix), false);
+    assert.equal(actual.stderr.includes(stderrPrefix), false);
+    assert.equal(actual.stdout.endsWith(stdoutTail), true);
+    assert.equal(actual.stderr.endsWith(stderrTail), true);
+    return true;
+  });
+
+  fakeChild.stdout.emit('data', stdoutPrefix + 'x'.repeat(4100) + stdoutTail);
+  fakeChild.stderr.emit('data', stderrPrefix + 'y'.repeat(4100) + stderrTail);
+  fakeChild.emit('exit', 1, null);
 
   await rejection;
 });

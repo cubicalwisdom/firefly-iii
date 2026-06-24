@@ -53,6 +53,16 @@ function requestHttp(url, timeoutMs) {
   });
 }
 
+function appendTail(value, chunk, max = 4000) {
+  const text = chunk.toString();
+  if (text.length >= max) {
+    return text.slice(-max);
+  }
+
+  const next = `${value || ''}${text}`;
+  return next.length > max ? next.slice(-max) : next;
+}
+
 async function waitForHttp(url, options = {}) {
   const timeoutMs = options.timeoutMs ?? 30000;
   const intervalMs = options.intervalMs ?? 250;
@@ -105,7 +115,7 @@ function startLaravel(options, spawnImpl = spawn) {
   const spawnOptions = {
     cwd: options.repoRoot,
     env: options.env || process.env,
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true
   };
 
@@ -115,6 +125,21 @@ function startLaravel(options, spawnImpl = spawn) {
 
   const child = spawnImpl(options.phpPath, createLaravelArgs(options.port), spawnOptions);
   child.detached = spawnOptions.detached === true;
+  child.stdoutTail = '';
+  child.stderrTail = '';
+
+  if (child.stdout) {
+    child.stdout.on('data', (chunk) => {
+      child.stdoutTail = appendTail(child.stdoutTail, chunk);
+    });
+  }
+
+  if (child.stderr) {
+    child.stderr.on('data', (chunk) => {
+      child.stderrTail = appendTail(child.stderrTail, chunk);
+    });
+  }
+
   let startupCompleted = false;
 
   child.markStartupCompleted = () => {
@@ -145,6 +170,8 @@ function startLaravel(options, spawnImpl = spawn) {
       error.phase = 'startup';
       error.exitCode = exitCode;
       error.signal = signal;
+      error.stdout = child.stdoutTail;
+      error.stderr = child.stderrTail;
       reject(error);
     };
 
