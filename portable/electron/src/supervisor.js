@@ -16,19 +16,35 @@ function delay(ms) {
 
 function requestHttp(url, timeoutMs) {
   return new Promise((resolve) => {
-    const request = http.get(url, (response) => {
+    let settled = false;
+    let request = null;
+
+    const finish = (result) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      resolve(result);
+
+      if (request) {
+        request.destroy();
+      }
+    };
+
+    request = http.get(url, (response) => {
+      const statusCode = response.statusCode || 0;
       response.resume();
-      response.once('end', () => {
-        resolve({ statusCode: response.statusCode || 0 });
-      });
+      response.destroy();
+      finish({ statusCode });
     });
 
     request.once('error', (error) => {
-      resolve({ error });
+      finish({ error });
     });
 
     request.setTimeout(timeoutMs, () => {
-      request.destroy(new Error(`Timed out requesting ${url}`));
+      finish({ error: new Error(`Timed out requesting ${url}`) });
     });
   });
 }
@@ -40,7 +56,7 @@ async function waitForHttp(url, options = {}) {
   let lastStatusCode = null;
   let lastError = null;
 
-  while (Date.now() <= deadline) {
+  while (Date.now() < deadline) {
     const remainingMs = Math.max(1, deadline - Date.now());
     const result = await requestHttp(url, remainingMs);
 
@@ -73,16 +89,53 @@ async function waitForHttp(url, options = {}) {
 }
 
 function startLaravel(options, spawnImpl = spawn) {
-  return spawnImpl(options.phpPath, createLaravelArgs(options.port), {
+  const child = spawnImpl(options.phpPath, createLaravelArgs(options.port), {
     cwd: options.repoRoot,
     env: options.env || process.env,
+    stdio: 'ignore',
     windowsHide: true
+  });
+
+  child.once('error', (error) => {
+    child.startError = error;
+  });
+
+  return child;
+}
+
+function killWindowsProcessTree(child, spawnImpl) {
+  if (!child.pid) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      resolve();
+    };
+
+    const taskkill = spawnImpl('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      stdio: 'ignore',
+      windowsHide: true
+    });
+
+    taskkill.once('error', finish);
+    taskkill.once('exit', finish);
+    taskkill.once('close', finish);
   });
 }
 
-function stopLaravel(child, options = {}) {
-  if (!child || child.killed) {
-    return Promise.resolve();
+function killProcessTree(child, signal, options = {}) {
+  const platform = options.platform ?? process.platform;
+  const spawnImpl = options.spawnImpl ?? spawn;
+
+  if (platform === 'win32') {
+    return killWindowsProcessTree(child, spawnImpl);
   }
 
   const timeoutMs = options.timeoutMs ?? 5000;
@@ -131,7 +184,7 @@ function stopLaravel(child, options = {}) {
     }, timeoutMs);
 
     try {
-      child.kill('SIGTERM');
+      child.kill(signal);
     } catch (error) {
       if (error.code === 'ESRCH') {
         finish();
@@ -142,6 +195,16 @@ function stopLaravel(child, options = {}) {
       reject(error);
     }
   });
+}
+
+function stopLaravel(child, options = {}) {
+  const platform = options.platform ?? process.platform;
+
+  if (!child || (child.killed && platform !== 'win32')) {
+    return Promise.resolve();
+  }
+
+  return killProcessTree(child, 'SIGTERM', { ...options, platform });
 }
 
 module.exports = {

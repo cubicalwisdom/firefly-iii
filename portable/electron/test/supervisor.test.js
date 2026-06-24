@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const http = require('node:http');
 const net = require('node:net');
+const { performance } = require('node:perf_hooks');
 const test = require('node:test');
 
 const {
@@ -52,6 +53,28 @@ test('waitForHttp resolves when a local server responds', async () => {
   }
 });
 
+test('waitForHttp resolves when response headers arrive', async () => {
+  const server = http.createServer((request, response) => {
+    response.writeHead(200, { 'content-type': 'text/plain' });
+    response.flushHeaders();
+    setTimeout(() => response.end('ok'), 250);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+
+  try {
+    const startedAt = performance.now();
+    const result = await waitForHttp(`http://127.0.0.1:${port}/`, { timeoutMs: 500, intervalMs: 50 });
+    const elapsedMs = performance.now() - startedAt;
+
+    assert.equal(result.ok, true);
+    assert.ok(elapsedMs < 150, `expected headers-only readiness under 150ms, got ${elapsedMs}ms`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('waitForHttp times out for an unused localhost port', async () => {
   const port = await findUnusedPort();
 
@@ -76,6 +99,7 @@ test('startLaravel passes process options to spawn', () => {
     recorded.args = args;
     recorded.cwd = options.cwd;
     recorded.env = options.env;
+    recorded.stdio = options.stdio;
     recorded.windowsHide = options.windowsHide;
     return fakeChild;
   });
@@ -86,6 +110,23 @@ test('startLaravel passes process options to spawn', () => {
   assert.equal(recorded.cwd, 'C:\\repo');
   assert.equal(recorded.env, env);
   assert.equal(recorded.windowsHide, true);
+  assert.equal(recorded.stdio, 'ignore');
+});
+
+test('startLaravel stores spawn errors on the child', () => {
+  const fakeChild = new EventEmitter();
+  const child = startLaravel({
+    phpPath: 'missing-php',
+    port: 45123,
+    repoRoot: 'C:\\repo',
+    env: { APP_ENV: 'testing' }
+  }, () => fakeChild);
+  const error = new Error('spawn missing-php ENOENT');
+
+  fakeChild.emit('error', error);
+
+  assert.equal(child, fakeChild);
+  assert.equal(child.startError, error);
 });
 
 test('stopLaravel terminates the child process', async () => {
@@ -97,7 +138,7 @@ test('stopLaravel terminates the child process', async () => {
     return true;
   };
 
-  await stopLaravel(child, { timeoutMs: 100 });
+  await stopLaravel(child, { platform: 'linux', timeoutMs: 100 });
 
   assert.deepEqual(signals, ['SIGTERM']);
 });
@@ -110,7 +151,32 @@ test('stopLaravel kills the child process after timeout', async () => {
     return true;
   };
 
-  await stopLaravel(child, { timeoutMs: 10 });
+  await stopLaravel(child, { platform: 'linux', timeoutMs: 10 });
 
   assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
+});
+
+test('stopLaravel terminates the Windows process tree with taskkill', async () => {
+  const child = new EventEmitter();
+  child.pid = 1234;
+  child.kill = () => {
+    throw new Error('stopLaravel should use taskkill on win32');
+  };
+  const calls = [];
+
+  await stopLaravel(child, {
+    platform: 'win32',
+    spawnImpl: (executable, args, options) => {
+      calls.push({ executable, args, options });
+      const taskkill = new EventEmitter();
+      setImmediate(() => taskkill.emit('close', 0));
+      return taskkill;
+    }
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].executable, 'taskkill');
+  assert.deepEqual(calls[0].args, ['/PID', '1234', '/T', '/F']);
+  assert.equal(calls[0].options.windowsHide, true);
+  assert.equal(calls[0].options.stdio, 'ignore');
 });
