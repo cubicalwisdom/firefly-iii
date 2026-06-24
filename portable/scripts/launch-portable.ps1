@@ -345,9 +345,28 @@ function Build-FrontendAssets {
     param([Parameter(Mandatory = $true)][string] $NpmPath)
 
     Set-Location -LiteralPath $script:RepoRoot
-    $manifestPath = Join-Path $script:RepoRoot 'public\build\manifest.json'
-    if (Test-Path -LiteralPath $manifestPath) {
-        Write-Log "Frontend assets already built: $manifestPath"
+    $v1AppPath = Join-Path $script:RepoRoot 'public\v1\js\app.js'
+    $v1VuePath = Join-Path $script:RepoRoot 'public\v1\js\app_vue.js'
+    $v2ManifestPath = Join-Path $script:RepoRoot 'public\build\manifest.json'
+
+    $missingV1Assets = @($v1AppPath, $v1VuePath) | Where-Object { -not (Test-Path -LiteralPath $_) }
+    if ($missingV1Assets.Count -gt 0) {
+        Write-Log 'Building Firefly III legacy frontend assets with npm workspace resources/assets/v1. This can take several minutes.'
+        & $NpmPath --workspace 'resources/assets/v1' run production
+        if ($LASTEXITCODE -ne 0) {
+            throw "Legacy frontend asset build failed with exit code $LASTEXITCODE."
+        }
+
+        $missingV1Assets = @($v1AppPath, $v1VuePath) | Where-Object { -not (Test-Path -LiteralPath $_) }
+        if ($missingV1Assets.Count -gt 0) {
+            throw "Legacy frontend asset build finished but did not create: $($missingV1Assets -join ', ')."
+        }
+    } else {
+        Write-Log "Legacy frontend assets already built: $v1AppPath"
+    }
+
+    if (Test-Path -LiteralPath $v2ManifestPath) {
+        Write-Log "Frontend assets already built: $v2ManifestPath"
         return
     }
 
@@ -357,8 +376,8 @@ function Build-FrontendAssets {
         throw "Frontend asset build failed with exit code $LASTEXITCODE."
     }
 
-    if (-not (Test-Path -LiteralPath $manifestPath)) {
-        throw "Frontend asset build finished but did not create $manifestPath."
+    if (-not (Test-Path -LiteralPath $v2ManifestPath)) {
+        throw "Frontend asset build finished but did not create $v2ManifestPath."
     }
 }
 

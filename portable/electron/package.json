@@ -7,7 +7,8 @@
   "type": "commonjs",
   "scripts": {
     "dev": "electron .",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node --test test/e2e-user-flows.test.js"
   },
   "devDependencies": {
     "electron": "^39.2.6"

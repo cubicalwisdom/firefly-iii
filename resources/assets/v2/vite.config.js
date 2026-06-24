@@ -54,6 +54,10 @@ export default defineConfig(({command, mode, isSsrBuild, isPreview}) => {
                     // css
                     'src/sass/app.scss',
 
+                    // shared layout scripts
+                    'src/boot/bootstrap.js',
+                    'src/layout/interactions.js',
+
                     // dashboard
                     'src/pages/dashboard/dashboard.js',
 

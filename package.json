@@ -2,6 +2,7 @@
     "scripts": {
         "postinstall": "patch-package --error-on-fail",
         "portable:dev": "npm --workspace portable/electron run dev",
+        "portable:e2e": "npm --workspace portable/electron run test:e2e",
         "portable:test": "npm --workspace portable/electron test"
     },
     "workspaces": [

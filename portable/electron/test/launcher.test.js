@@ -30,7 +30,10 @@ test('PowerShell launcher installs runtimes and starts the Electron wrapper', ()
   assert.match(content, /FIREFLY_PORTABLE_PHP/);
   assert.match(content, /composer\.phar/);
   assert.match(content, /npm --workspace portable\/electron run dev/);
+  assert.match(content, /resources\/assets\/v1/);
   assert.match(content, /resources\/assets\/v2/);
+  assert.match(content, /public\\v1\\js\\app\.js/);
+  assert.match(content, /public\\v1\\js\\app_vue\.js/);
   assert.match(content, /public\\build\\manifest\.json/);
 });
 
