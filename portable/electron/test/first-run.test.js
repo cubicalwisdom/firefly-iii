@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const { runCommand } = require('../src/command');
-const { preparePortableData, renderEnvTemplate } = require('../src/first-run');
+const { buildPortableEnv, preparePortableData, renderEnvTemplate } = require('../src/first-run');
 
 test('renderEnvTemplate replaces portable tokens and preserves quoted sqlite path', () => {
   const rendered = renderEnvTemplate('APP_URL={{APP_URL}}\nDB_DATABASE="{{SQLITE_PATH}}"\nAPP_KEY=\n', {
@@ -65,6 +65,31 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
     assert.equal(command.env.APP_URL, 'http://127.0.0.1:45678');
     assert.equal(command.env.APP_KEY, appKey);
   }
+});
+
+test('buildPortableEnv reads APP_KEY from portable env and includes chosen app url', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-portable-env-'));
+  const envPath = path.join(tmp, '.env');
+  const sqlitePath = path.join(tmp, 'database', 'firefly.sqlite');
+  fs.writeFileSync(envPath, 'APP_KEY=base64:portable-key\r\n');
+
+  const env = buildPortableEnv({
+    paths: {
+      envPath,
+      sqlitePath
+    },
+    port: 45682
+  });
+
+  assert.equal(env.APP_ENV, 'production');
+  assert.equal(env.APP_KEY, 'base64:portable-key');
+  assert.equal(env.APP_URL, 'http://127.0.0.1:45682');
+  assert.equal(env.DB_CONNECTION, 'sqlite');
+  assert.equal(env.DB_DATABASE, sqlitePath);
+  assert.equal(env.CACHE_DRIVER, 'file');
+  assert.equal(env.SESSION_DRIVER, 'file');
+  assert.equal(env.QUEUE_CONNECTION, 'sync');
+  assert.equal(env.MAIL_MAILER, 'log');
 });
 
 test('preparePortableData preserves existing env without regenerating app key', async () => {

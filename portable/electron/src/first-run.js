@@ -38,11 +38,13 @@ function readAppKeyFromEnvPath(envPath) {
   return readAppKeyFromEnvContent(fs.readFileSync(envPath, 'utf8'));
 }
 
-function buildArtisanEnv(options) {
+function buildPortableEnv(options) {
+  const appKey = options.appKey || readAppKeyFromEnvPath(options.paths.envPath);
+
   return {
     ...process.env,
     APP_ENV: 'production',
-    APP_KEY: options.appKey,
+    APP_KEY: appKey,
     APP_URL: `http://127.0.0.1:${options.port}`,
     DB_CONNECTION: 'sqlite',
     DB_DATABASE: options.paths.sqlitePath,
@@ -58,7 +60,7 @@ async function runArtisan(options, args) {
     executable: options.phpPath,
     args: ['artisan', ...args],
     cwd: options.paths.repoRoot,
-    env: buildArtisanEnv(options)
+    env: buildPortableEnv(options)
   });
 
   if (result.exitCode !== 0) {
@@ -99,4 +101,4 @@ async function preparePortableData(options) {
   await runArtisan(artisanOptions, ['firefly-iii:laravel-passport-keys']);
 }
 
-module.exports = { preparePortableData, renderEnvTemplate };
+module.exports = { buildPortableEnv, preparePortableData, renderEnvTemplate };

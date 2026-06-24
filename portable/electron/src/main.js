@@ -1,0 +1,183 @@
+const path = require('node:path');
+
+const { app, BrowserWindow } = require('electron');
+
+const { renderErrorPage } = require('./error-page');
+const { buildPortableEnv, preparePortableData } = require('./first-run');
+const { createPaths } = require('./paths');
+const { pickPort } = require('./ports');
+const { resolvePhpRuntime } = require('./runtime');
+const { startLaravel, stopLaravel, waitForHttp } = require('./supervisor');
+
+let mainWindow = null;
+let laravelProcess = null;
+let currentAppUrl = null;
+let booting = false;
+let isQuittingAfterStop = false;
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 900,
+    minWidth: 960,
+    minHeight: 640,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true
+    }
+  });
+
+  win.on('closed', () => {
+    if (mainWindow === win) {
+      mainWindow = null;
+    }
+  });
+
+  return win;
+}
+
+function addDiagnostics(error, diagnostics) {
+  for (const [key, value] of Object.entries(diagnostics)) {
+    if (value !== undefined && error[key] === undefined) {
+      error[key] = value;
+    }
+  }
+
+  return error;
+}
+
+function toDataUrl(html) {
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+async function showErrorPage(error, diagnostics = {}) {
+  const diagnosticError = addDiagnostics(error instanceof Error ? error : new Error(String(error)), diagnostics);
+  console.error(diagnosticError);
+
+  if (!mainWindow) {
+    mainWindow = createWindow();
+  }
+
+  await mainWindow.loadURL(toDataUrl(renderErrorPage(diagnosticError)));
+}
+
+function createPhaseError(phase, message, diagnostics = {}) {
+  const error = new Error(message);
+  error.phase = phase;
+  return addDiagnostics(error, diagnostics);
+}
+
+async function boot() {
+  if (booting) {
+    return;
+  }
+
+  booting = true;
+  const paths = createPaths();
+  let phpPath = null;
+
+  if (!mainWindow) {
+    mainWindow = createWindow();
+  }
+
+  try {
+    const runtime = resolvePhpRuntime({ paths });
+    phpPath = runtime.phpPath;
+
+    if (!phpPath) {
+      throw createPhaseError('runtime', runtime.message, {
+        phpPath,
+        dataRoot: paths.dataRoot
+      });
+    }
+
+    const port = await pickPort();
+    const appUrl = `http://127.0.0.1:${port}`;
+
+    await preparePortableData({ paths, phpPath, port });
+
+    laravelProcess = startLaravel({
+      phpPath,
+      port,
+      repoRoot: paths.repoRoot,
+      env: buildPortableEnv({ paths, port })
+    });
+
+    const startupError = laravelProcess.startErrorPromise.catch((error) => {
+      if (error.phase === undefined) {
+        error.phase = 'startup';
+      }
+
+      throw error;
+    });
+
+    const health = await Promise.race([
+      waitForHttp(appUrl, { timeoutMs: 30000, intervalMs: 250 }),
+      startupError
+    ]);
+
+    if (!health?.ok) {
+      throw createPhaseError('health-check', health?.message || `Firefly III did not become available at ${appUrl}.`, {
+        phpPath,
+        dataRoot: paths.dataRoot,
+        statusCode: health?.statusCode
+      });
+    }
+
+    currentAppUrl = appUrl;
+    await mainWindow.loadURL(appUrl);
+  } catch (error) {
+    await showErrorPage(error, {
+      phpPath,
+      dataRoot: paths.dataRoot
+    });
+  } finally {
+    booting = false;
+  }
+}
+
+app.whenReady().then(boot);
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length > 0) {
+    return;
+  }
+
+  mainWindow = createWindow();
+  if (currentAppUrl) {
+    mainWindow.loadURL(currentAppUrl).catch((error) => {
+      showErrorPage(error).catch(console.error);
+    });
+    return;
+  }
+
+  boot().catch((error) => {
+    showErrorPage(error).catch(console.error);
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+app.on('before-quit', async (event) => {
+  if (isQuittingAfterStop || !laravelProcess) {
+    return;
+  }
+
+  event.preventDefault();
+  const processToStop = laravelProcess;
+  laravelProcess = null;
+
+  try {
+    await stopLaravel(processToStop);
+  } catch (error) {
+    console.error('Failed to stop Laravel process', error);
+  } finally {
+    isQuittingAfterStop = true;
+    app.quit();
+  }
+});
