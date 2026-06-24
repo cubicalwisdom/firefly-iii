@@ -62,6 +62,24 @@ test('installNavigationPolicy allows same-origin top-level navigation', () => {
   assert.equal(prevented, false);
 });
 
+test('installNavigationPolicy prevents external server-side redirects', () => {
+  const win = createFakeWindow();
+  const opened = [];
+  installNavigationPolicy(win, 'http://127.0.0.1:45678', {
+    openExternal: async (url) => opened.push(url)
+  });
+
+  let prevented = false;
+  win.webContents.emit('will-redirect', {
+    preventDefault: () => {
+      prevented = true;
+    }
+  }, 'https://example.com/redirected');
+
+  assert.equal(prevented, true);
+  assert.deepEqual(opened, ['https://example.com/redirected']);
+});
+
 test('installNavigationPolicy denies new windows', async () => {
   const win = createFakeWindow();
   const opened = [];

@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const { runCommand } = require('../src/command');
-const { buildPortableEnv, preparePortableData, renderEnvTemplate } = require('../src/first-run');
+const { buildPortableEnv, getLaravelCachePathRoot, preparePortableData, renderEnvTemplate } = require('../src/first-run');
 
 function createTestPaths(tmp, overrides = {}) {
   const storageRoot = path.join(tmp, 'storage');
@@ -47,6 +47,16 @@ test('renderEnvTemplate replaces portable tokens and preserves quoted sqlite pat
   assert.match(rendered, /APP_CONFIG_CACHE="C:\/portable data\/bootstrap-cache\/config\.php"/);
 });
 
+test('getLaravelCachePathRoot returns a repo-relative path for Laravel cache env values', () => {
+  const repoRoot = path.resolve('C:\\portable-firefly');
+  const paths = {
+    repoRoot,
+    bootstrapCacheDir: path.join(repoRoot, 'portable-data', 'bootstrap-cache')
+  };
+
+  assert.equal(getLaravelCachePathRoot(paths), 'portable-data/bootstrap-cache');
+});
+
 test('preparePortableData creates portable env and runs artisan with sqlite env', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'firefly-data-'));
   const paths = createTestPaths(tmp);
@@ -84,7 +94,7 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
   assert.match(appKey, /^base64:[A-Za-z0-9+/]{43}=$/);
   assert.match(firstEnv, /APP_URL=http:\/\/127\.0\.0\.1:45678/);
   assert.match(firstEnv, new RegExp(`LARAVEL_STORAGE_PATH="${paths.storageRoot.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
-  assert.match(firstEnv, new RegExp(`APP_CONFIG_CACHE="${path.join(paths.bootstrapCacheDir, 'config.php').replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+  assert.match(firstEnv, /APP_CONFIG_CACHE="bootstrap-cache\/config\.php"/);
   assert.match(firstEnv, new RegExp(`DB_DATABASE="${sqlitePath.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
   assert.deepEqual(commands.map((command) => command.args.join(' ')), [
     'artisan migrate --seed --force --no-interaction',
@@ -95,8 +105,8 @@ test('preparePortableData creates portable env and runs artisan with sqlite env'
     assert.equal(command.env.DB_CONNECTION, 'sqlite');
     assert.equal(command.env.DB_DATABASE, sqlitePath);
     assert.equal(command.env.LARAVEL_STORAGE_PATH, paths.storageRoot);
-    assert.equal(command.env.APP_CONFIG_CACHE, path.join(paths.bootstrapCacheDir, 'config.php'));
-    assert.equal(command.env.APP_ROUTES_CACHE, path.join(paths.bootstrapCacheDir, 'routes.php'));
+    assert.equal(command.env.APP_CONFIG_CACHE, path.join('bootstrap-cache', 'config.php'));
+    assert.equal(command.env.APP_ROUTES_CACHE, path.join('bootstrap-cache', 'routes.php'));
     assert.equal(command.env.APP_URL, 'http://127.0.0.1:45678');
     assert.equal(command.env.APP_KEY, appKey);
   }
@@ -118,11 +128,11 @@ test('buildPortableEnv reads APP_KEY from portable env and includes chosen app u
   assert.equal(env.APP_KEY, 'base64:portable-key');
   assert.equal(env.APP_URL, 'http://127.0.0.1:45682');
   assert.equal(env.LARAVEL_STORAGE_PATH, paths.storageRoot);
-  assert.equal(env.APP_SERVICES_CACHE, path.join(paths.bootstrapCacheDir, 'services.php'));
-  assert.equal(env.APP_PACKAGES_CACHE, path.join(paths.bootstrapCacheDir, 'packages.php'));
-  assert.equal(env.APP_CONFIG_CACHE, path.join(paths.bootstrapCacheDir, 'config.php'));
-  assert.equal(env.APP_ROUTES_CACHE, path.join(paths.bootstrapCacheDir, 'routes.php'));
-  assert.equal(env.APP_EVENTS_CACHE, path.join(paths.bootstrapCacheDir, 'events.php'));
+  assert.equal(env.APP_SERVICES_CACHE, path.join('bootstrap-cache', 'services.php'));
+  assert.equal(env.APP_PACKAGES_CACHE, path.join('bootstrap-cache', 'packages.php'));
+  assert.equal(env.APP_CONFIG_CACHE, path.join('bootstrap-cache', 'config.php'));
+  assert.equal(env.APP_ROUTES_CACHE, path.join('bootstrap-cache', 'routes.php'));
+  assert.equal(env.APP_EVENTS_CACHE, path.join('bootstrap-cache', 'events.php'));
   assert.equal(env.DB_CONNECTION, 'sqlite');
   assert.equal(env.DB_DATABASE, sqlitePath);
   assert.equal(env.CACHE_DRIVER, 'file');

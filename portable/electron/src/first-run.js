@@ -8,12 +8,16 @@ function normalizeEnvPath(value) {
   return value.replace(/\\/g, '/');
 }
 
+function normalizeRelativeEnvPath(value) {
+  return normalizeEnvPath(value).replace(/^\.\//, '');
+}
+
 function renderEnvTemplate(template, values) {
   return template
     .replaceAll('{{APP_URL}}', values.appUrl)
     .replaceAll('{{SQLITE_PATH}}', normalizeEnvPath(values.sqlitePath))
     .replaceAll('{{STORAGE_PATH}}', normalizeEnvPath(values.storagePath))
-    .replaceAll('{{BOOTSTRAP_CACHE_PATH}}', normalizeEnvPath(values.bootstrapCachePath));
+    .replaceAll('{{BOOTSTRAP_CACHE_PATH}}', normalizeRelativeEnvPath(values.bootstrapCachePath));
 }
 
 function createAppKey() {
@@ -43,6 +47,7 @@ function readAppKeyFromEnvPath(envPath) {
 
 function buildPortableEnv(options) {
   const appKey = options.appKey || readAppKeyFromEnvPath(options.paths.envPath);
+  const bootstrapCachePath = getLaravelCachePathRoot(options.paths);
 
   return {
     ...process.env,
@@ -50,11 +55,11 @@ function buildPortableEnv(options) {
     APP_KEY: appKey,
     APP_URL: `http://127.0.0.1:${options.port}`,
     LARAVEL_STORAGE_PATH: options.paths.storageRoot,
-    APP_SERVICES_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'services.php'),
-    APP_PACKAGES_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'packages.php'),
-    APP_CONFIG_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'config.php'),
-    APP_ROUTES_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'routes.php'),
-    APP_EVENTS_CACHE: pathJoin(options.paths.bootstrapCacheDir, 'events.php'),
+    APP_SERVICES_CACHE: pathJoin(bootstrapCachePath, 'services.php'),
+    APP_PACKAGES_CACHE: pathJoin(bootstrapCachePath, 'packages.php'),
+    APP_CONFIG_CACHE: pathJoin(bootstrapCachePath, 'config.php'),
+    APP_ROUTES_CACHE: pathJoin(bootstrapCachePath, 'routes.php'),
+    APP_EVENTS_CACHE: pathJoin(bootstrapCachePath, 'events.php'),
     DB_CONNECTION: 'sqlite',
     DB_DATABASE: options.paths.sqlitePath,
     CACHE_DRIVER: 'file',
@@ -86,6 +91,16 @@ function pathJoin(root, fileName) {
   return path.join(root, fileName);
 }
 
+function getLaravelCachePathRoot(paths) {
+  const relativePath = path.relative(paths.repoRoot, paths.bootstrapCacheDir);
+
+  if (relativePath && !path.isAbsolute(relativePath)) {
+    return normalizeRelativeEnvPath(relativePath);
+  }
+
+  return normalizeEnvPath(path.toNamespacedPath(paths.bootstrapCacheDir));
+}
+
 async function preparePortableData(options) {
   fs.mkdirSync(options.paths.dataRoot, { recursive: true });
   fs.mkdirSync(options.paths.databaseDir, { recursive: true });
@@ -107,7 +122,7 @@ async function preparePortableData(options) {
       appUrl: `http://127.0.0.1:${options.port}`,
       sqlitePath: options.paths.sqlitePath,
       storagePath: options.paths.storageRoot,
-      bootstrapCachePath: options.paths.bootstrapCacheDir
+      bootstrapCachePath: getLaravelCachePathRoot(options.paths)
     }), createAppKey());
     fs.writeFileSync(options.paths.envPath, env);
   }
@@ -125,4 +140,4 @@ async function preparePortableData(options) {
   await runArtisan(artisanOptions, ['firefly-iii:laravel-passport-keys']);
 }
 
-module.exports = { buildPortableEnv, preparePortableData, renderEnvTemplate };
+module.exports = { buildPortableEnv, getLaravelCachePathRoot, preparePortableData, renderEnvTemplate };

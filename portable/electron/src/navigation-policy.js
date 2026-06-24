@@ -25,7 +25,7 @@ function installNavigationPolicy(win, appUrl, shell) {
     throw new Error(`Invalid app URL for navigation policy: ${appUrl}`);
   }
 
-  win.webContents.on('will-navigate', (event, targetUrl) => {
+  const preventExternalNavigation = (event, targetUrl) => {
     if (isSameOrigin(targetUrl, allowedOrigin)) {
       return;
     }
@@ -34,7 +34,10 @@ function installNavigationPolicy(win, appUrl, shell) {
     if (isHttpUrl(targetUrl)) {
       shell.openExternal(targetUrl).catch(console.error);
     }
-  });
+  };
+
+  win.webContents.on('will-navigate', preventExternalNavigation);
+  win.webContents.on('will-redirect', preventExternalNavigation);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (!isSameOrigin(url, allowedOrigin) && isHttpUrl(url)) {
