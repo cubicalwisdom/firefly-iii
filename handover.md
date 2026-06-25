@@ -350,3 +350,41 @@ Get-CimInstance Win32_Process |
   Where-Object { $_.CommandLine -like '*artisan*serve*' -and $_.CommandLine -like '*Firefly III*' } |
   Select-Object ProcessId,CommandLine
 ```
+
+## 2026-06-24 MoneyWiz Trial Migration
+
+The local MoneyWiz 3 source DB was identified as:
+
+```text
+C:\Users\rcgok\AppData\Local\SilverWiz\MoneyWiz\moneywiz-release.db
+```
+
+Observed MoneyWiz install: `MoneyWiz - 1`, version `3.7.2.835`. Source counts were `Accounts=140`, `Transactions=24537`, `Categories=135`, `Payees=93`, `Tags=27`, `CategoryAssigments=1689`, `TagAssignments=1366`.
+
+Trial workspace:
+
+```text
+H:\Opencode IDE\Firefly III\portable-data\migration-trials\moneywiz-20260624-194847
+```
+
+The old `hanshsieh/moneywiz-to-firefly` converter was patched only inside the ignored trial workspace to handle the installed MoneyWiz schema and normalize names. The old Firefly API endpoints used by that repo are still present in the local Firefly v1 API, but the fastest successful path was a trial-only direct SQL batch importer after generating normalized payloads.
+
+Successful trial evidence:
+
+- Full payload: `trial-payload-full.json`
+- Full direct SQL report: `trial-direct-sql-report-full.json`
+- Created in throwaway DB: 92 categories, 140 MoneyWiz accounts, 3 Firefly system counterpart accounts, 16,622 transaction journals, 25 tags.
+- Runtime: 14.77 seconds for import; 146.85 seconds for Firefly running-balance refresh.
+- Structural verification after refresh: `journals_without_two_legs=0`, `unbalanced=0`, `missing_accounts=0`, `missing_groups=0`, `missing_currency=0`, `dirty=0`.
+- Real DB remained unchanged after trial: `accounts=8`, `categories=0`, `transaction_journals=1`, `transactions=2`, `tags=0`, `oauth_access_tokens=0`.
+
+Remaining gate before real import:
+
+- 7,915 MoneyWiz transaction rows are outside the current converter's importable subset and need review. These are mainly zero-amount rows, transfer counterpart rows, and unsupported investment-style rows.
+- Per-account MoneyWiz-vs-Firefly balance comparison is still pending.
+- Do not write to `portable-data\database\firefly.sqlite` until the user confirms target DB/profile and replacement strategy.
+
+Launcher change in the same session:
+
+- `Start Firefly III Portable.bat` now starts the PowerShell launcher hidden and exits immediately instead of keeping a visible command window open.
+- `Start Firefly III Portable.vbs` was added for a true no-console double-click launch. A `.bat` can still flash briefly because Windows launches batch files via `cmd.exe`.
