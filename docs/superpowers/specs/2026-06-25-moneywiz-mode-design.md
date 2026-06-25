@@ -12,7 +12,7 @@ The feature should make Firefly usable as a MoneyWiz replacement for the user's 
 - fast account-first navigation;
 - MoneyWiz-style account groups;
 - account-scoped transaction register;
-- quick transaction entry, edit, duplicate, delete, pending, and scheduled actions;
+- quick transaction entry, edit, duplicate, delete, and scheduled actions;
 - calendar/scheduled view;
 - compact settings for the MoneyWiz mode.
 
@@ -46,7 +46,7 @@ The likely backend additions are:
 - a user preference should store MoneyWiz mode sidebar state, including collapsed groups and last selected account;
 - quick-entry defaults should remember selected account, transaction type, field visibility, and field order;
 - duplicate/edit actions should expose a MoneyWiz-fast path that opens the compact modal with values prefilled;
-- scheduled/pending actions should connect the compact UI to Firefly's existing transaction status and recurrence behavior where available.
+- scheduled actions should connect the compact UI to Firefly's existing recurrence behavior where available.
 
 If a backend feature is not reusable from Firefly and does not clearly help this user's workflow, it should be removed from scope instead of recreated.
 
@@ -114,7 +114,7 @@ Rows should be compact and scan-friendly:
 - date;
 - transaction amount;
 - running balance when enabled;
-- color/status marker for income, expense, transfer, pending, and scheduled where applicable.
+- color/status marker for income, expense, transfer, and scheduled items where applicable.
 
 The register should support:
 
@@ -126,7 +126,7 @@ The register should support:
 The row action behavior should match the screenshots:
 
 - Duplicate opens the compact transaction modal with values prefilled.
-- Options opens Edit, Delete, Set as Pending, and Make Scheduled.
+- Options opens Edit, Delete, and Make Scheduled.
 - Edit opens the compact modal on the correct transaction type.
 - Delete uses Firefly's existing delete behavior with a confirmation.
 
@@ -277,10 +277,20 @@ Implementation should be verified in this order:
 
 The real Firefly database should not be modified until the trial import is visually approved.
 
+## First-Version Removals
+
+These MoneyWiz features are removed from the first version because they are not clearly reusable from Firefly or are not needed for the user's current workflow:
+
+- Payees.
+- Set as Pending.
+- Category icons and colors, unless Firefly already exposes suitable metadata during implementation.
+- Custom scheduled transaction semantics beyond Firefly's recurrence model.
+
 ## Explicit Non-Goals
 
 - No full clone of MoneyWiz branding or styling.
 - No payee manager.
+- No custom pending transaction status in the first version.
 - No custom accounting engine.
 - No true multi-level account folders in the first version.
 - No custom currency system.
