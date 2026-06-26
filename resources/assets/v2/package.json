@@ -5,6 +5,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build --emptyOutDir",
+        "test": "node --test test/*.test.js",
         "postinstall": "patch-package --error-on-fail"
     },
     "devDependencies": {

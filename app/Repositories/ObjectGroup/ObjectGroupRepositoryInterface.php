@@ -57,6 +57,8 @@ interface ObjectGroupRepositoryInterface
 
     public function get(): Collection;
 
+    public function getAccounts(ObjectGroup $objectGroup): Collection;
+
     public function getBills(ObjectGroup $objectGroup): Collection;
 
     public function getPiggyBanks(ObjectGroup $objectGroup): Collection;

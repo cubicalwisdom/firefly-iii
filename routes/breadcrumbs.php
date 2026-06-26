@@ -77,6 +77,14 @@ Breadcrumbs::for(
     }
 );
 
+Breadcrumbs::for(
+    'moneywiz.index',
+    static function (Generator $breadcrumbs): void {
+        $breadcrumbs->parent('home');
+        $breadcrumbs->push('MoneyWiz Mode', route('moneywiz.index'));
+    }
+);
+
 // ACCOUNTS
 Breadcrumbs::for(
     'accounts.index',

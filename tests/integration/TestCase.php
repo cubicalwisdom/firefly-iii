@@ -27,8 +27,10 @@ use FireflyIII\Models\GroupMembership;
 use FireflyIII\Models\UserGroup;
 use FireflyIII\Models\UserRole;
 use FireflyIII\User;
+use Illuminate\Contracts\Auth\Authenticatable as UserContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Laravel\Passport\Passport;
 use Tests\integration\Traits\CollectsValues;
 
 /**
@@ -44,6 +46,17 @@ abstract class TestCase extends BaseTestCase
 
     protected $seed                = true;
 
+    public function actingAs(UserContract $user, $guard = null): static
+    {
+        parent::actingAs($user, $guard);
+
+        if (null === $guard || 'api' === $guard) {
+            Passport::actingAs($user);
+        }
+
+        return $this;
+    }
+
     public function dateRangeProvider(): array
     {
         return [
@@ -57,11 +70,11 @@ abstract class TestCase extends BaseTestCase
         ];
     }
 
-    protected function createAuthenticatedUser(): User
+    protected function createAuthenticatedUser(string $email = 'test@email.com'): User
     {
-        $group = UserGroup::create(['title' => 'test@email.com']);
+        $group = UserGroup::create(['title' => $email]);
         $role  = UserRole::query()->where('title', 'owner')->first();
-        $user  = User::create(['email' => 'test@email.com', 'password' => 'password', 'user_group_id' => $group->id]);
+        $user  = User::create(['email' => $email, 'password' => 'password', 'user_group_id' => $group->id]);
 
         GroupMembership::create(['user_id' => $user->id, 'user_group_id' => $group->id, 'user_role_id' => $role->id]);
 

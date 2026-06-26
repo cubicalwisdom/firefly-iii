@@ -341,6 +341,33 @@ function Install-ProjectDependencies {
     }
 }
 
+function Test-ViteManifestEntries {
+    param(
+        [Parameter(Mandatory = $true)][string] $ManifestPath,
+        [Parameter(Mandatory = $true)][string[]] $RequiredEntries
+    )
+
+    if (-not (Test-Path -LiteralPath $ManifestPath)) {
+        return $false
+    }
+
+    try {
+        $manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+    } catch {
+        Write-Log "Vite manifest exists but could not be read: $($_.Exception.Message)"
+        return $false
+    }
+
+    $entries = @($manifest.PSObject.Properties.Name)
+    $missing = $RequiredEntries | Where-Object { $entries -notcontains $_ }
+    if ($missing.Count -gt 0) {
+        Write-Log "Vite manifest is missing required entries: $($missing -join ', ')"
+        return $false
+    }
+
+    return $true
+}
+
 function Build-FrontendAssets {
     param([Parameter(Mandatory = $true)][string] $NpmPath)
 
@@ -348,6 +375,14 @@ function Build-FrontendAssets {
     $v1AppPath = Join-Path $script:RepoRoot 'public\v1\js\app.js'
     $v1VuePath = Join-Path $script:RepoRoot 'public\v1\js\app_vue.js'
     $v2ManifestPath = Join-Path $script:RepoRoot 'public\build\manifest.json'
+    $requiredV2Entries = @(
+        'src/sass/app.scss',
+        'src/boot/bootstrap.js',
+        'src/layout/interactions.js',
+        'src/pages/dashboard/dashboard.js',
+        'src/pages/accounts/index.js',
+        'src/pages/moneywiz/index.js'
+    )
 
     $missingV1Assets = @($v1AppPath, $v1VuePath) | Where-Object { -not (Test-Path -LiteralPath $_) }
     if ($missingV1Assets.Count -gt 0) {
@@ -365,7 +400,7 @@ function Build-FrontendAssets {
         Write-Log "Legacy frontend assets already built: $v1AppPath"
     }
 
-    if (Test-Path -LiteralPath $v2ManifestPath) {
+    if (Test-ViteManifestEntries -ManifestPath $v2ManifestPath -RequiredEntries $requiredV2Entries) {
         Write-Log "Frontend assets already built: $v2ManifestPath"
         return
     }

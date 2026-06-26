@@ -1,0 +1,643 @@
+.mw-moneywiz-standalone {
+    margin: 0;
+    overflow: hidden;
+    background: #f3f5f8;
+}
+
+.moneywiz-mode {
+    --mw-border: #d9dee7;
+    --mw-rail: #2f3a46;
+    --mw-sidebar: #37424f;
+    --mw-sidebar-dark: #26313d;
+    --mw-sidebar-text: #f8fafc;
+    --mw-muted: #697586;
+    display: grid;
+    grid-template-rows: 56px minmax(0, 1fr);
+    height: 100vh;
+    min-width: 0;
+    color: #161a20;
+}
+
+.mw-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--mw-border);
+    background: #fff;
+}
+
+.mw-brand-button,
+.mw-topbar-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    color: #111827;
+    background: transparent;
+    text-decoration: none;
+}
+
+.mw-brand-button {
+    font-size: 1.45rem;
+    font-weight: 700;
+}
+
+.mw-brand-button:hover,
+.mw-topbar-link:hover {
+    color: #0f6f87;
+}
+
+.mw-topbar-link {
+    padding: 8px 10px;
+    font-weight: 600;
+}
+
+.moneywiz-mode [x-cloak] {
+    display: none !important;
+}
+
+.mw-shell {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+    background: #fff;
+}
+
+.mw-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    background: var(--mw-rail);
+}
+
+.mw-rail-button {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    color: #dbe4ef;
+    background: transparent;
+}
+
+.mw-rail-button.active,
+.mw-rail-button:hover {
+    color: #fff;
+    background: #4f95dc;
+}
+
+.mw-workspace,
+.mw-accounts-module {
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+.mw-accounts-module {
+    display: grid;
+    grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
+}
+
+.mw-sidebar {
+    min-width: 0;
+    overflow: auto;
+    background: var(--mw-sidebar);
+    color: var(--mw-sidebar-text);
+}
+
+.mw-sidebar-header,
+.mw-row-main {
+    width: 100%;
+    border: 0;
+    text-align: left;
+}
+
+.mw-sidebar-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 10px 10px 12px;
+    background: var(--mw-sidebar);
+    font-weight: 700;
+}
+
+.mw-sidebar-title {
+    border: 0;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+}
+
+.mw-group-header,
+.mw-account-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 2px;
+    color: inherit;
+    background: transparent;
+}
+
+.mw-group-header {
+    font-weight: 700;
+    background: rgb(255 255 255 / 8%);
+}
+
+.mw-account-group[draggable="true"],
+.mw-account-row[draggable="true"] {
+    cursor: grab;
+}
+
+.mw-account-group[draggable="true"]:active,
+.mw-account-row[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+.mw-row-main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 8px 9px 12px;
+    color: inherit;
+    background: transparent;
+}
+
+.mw-row-main span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mw-row-main span:last-child {
+    flex: 0 0 auto;
+}
+
+.mw-sidebar-tools {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 2px;
+}
+
+.mw-sidebar-tools button,
+.mw-disclosure {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    color: inherit;
+    background: transparent;
+}
+
+.mw-sidebar-tools button:hover,
+.mw-disclosure:hover {
+    background: rgb(255 255 255 / 14%);
+}
+
+.mw-account-row.active,
+.mw-account-row:hover,
+.mw-group-header:hover {
+    background: var(--mw-sidebar-dark);
+}
+
+.mw-register,
+.mw-calendar {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-width: 0;
+    min-height: 0;
+    background: #fff;
+}
+
+.mw-register-header,
+.mw-calendar-header,
+.mw-register-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+    border-bottom: 1px solid var(--mw-border);
+}
+
+.mw-register-title {
+    display: grid;
+    flex: 1;
+    min-width: 160px;
+    text-align: center;
+}
+
+.mw-register-title h1 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.mw-register-title span {
+    color: var(--mw-muted);
+    font-size: .75rem;
+}
+
+.mw-date-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.mw-date-controls button {
+    border: 1px solid var(--mw-border);
+    padding: 5px 8px;
+    background: #fff;
+}
+
+.mw-date-controls button.active {
+    color: #fff;
+    border-color: #176b82;
+    background: #176b82;
+}
+
+.mw-date-controls input {
+    width: 132px;
+    border: 1px solid var(--mw-border);
+    padding: 4px 6px;
+}
+
+.mw-register-header .form-control {
+    max-width: 300px;
+}
+
+.mw-register-list,
+.mw-calendar-sections,
+.mw-panel {
+    overflow: auto;
+}
+
+.mw-empty,
+.mw-loading {
+    padding: 10px 12px;
+    color: var(--mw-muted);
+}
+
+.mw-sidebar .mw-loading {
+    color: #dbe4ef;
+}
+
+.mw-month-heading {
+    margin: 0;
+    padding: 5px 8px;
+    font-size: .9rem;
+    font-weight: 700;
+    background: #eef1f5;
+}
+
+.mw-transaction-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    border-bottom: 1px solid var(--mw-border);
+}
+
+.mw-transaction-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px 140px;
+    gap: 12px;
+    border: 0;
+    padding: 8px;
+    text-align: left;
+    background: transparent;
+}
+
+.mw-transaction-main:hover {
+    background: #f8fafc;
+}
+
+.mw-transaction-description {
+    display: block;
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mw-transaction-account,
+.mw-transaction-date {
+    color: var(--mw-muted);
+}
+
+.mw-transaction-account {
+    display: block;
+}
+
+.mw-transaction-amount {
+    text-align: right;
+}
+
+.mw-transaction-row[data-type="withdrawal"] .mw-transaction-amount {
+    color: #dc3545;
+}
+
+.mw-transaction-row[data-type="deposit"] .mw-transaction-amount {
+    color: #198754;
+}
+
+.mw-transaction-row[data-type="transfer"] .mw-transaction-amount {
+    color: #495057;
+}
+
+.mw-register-footer {
+    position: relative;
+    border-top: 1px solid var(--mw-border);
+    border-bottom: 0;
+}
+
+.mw-quick-wrap {
+    position: relative;
+    margin-left: auto;
+}
+
+.mw-add-button {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--mw-border);
+    background: #fff;
+    font-size: 1.35rem;
+    line-height: 1;
+}
+
+.mw-quick-menu {
+    position: absolute;
+    right: 0;
+    bottom: 42px;
+    z-index: 10;
+    display: grid;
+    min-width: 170px;
+    padding: 6px;
+    border: 1px solid var(--mw-border);
+    background: #fff;
+    box-shadow: 0 12px 24px rgb(15 23 42 / 18%);
+}
+
+.mw-quick-menu button,
+.mw-settings-nav button,
+.mw-context-menu button {
+    border: 0;
+    padding: 8px 10px;
+    text-align: left;
+    background: transparent;
+}
+
+.mw-quick-menu button:hover,
+.mw-settings-nav button:hover,
+.mw-settings-nav button.active,
+.mw-context-menu button:hover {
+    background: #eef1f5;
+}
+
+.mw-context-menu {
+    position: fixed;
+    z-index: 2000;
+    min-width: 190px;
+    padding: 6px;
+    border: 1px solid var(--mw-border);
+    background: #fff;
+    box-shadow: 0 16px 32px rgb(15 23 42 / 22%);
+}
+
+.mw-context-menu div {
+    display: grid;
+}
+
+.mw-entry-modal .form-label {
+    margin-bottom: 3px;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.mw-calendar-header {
+    justify-content: center;
+}
+
+.mw-calendar-header button {
+    width: 34px;
+    height: 30px;
+    border: 0;
+    background: transparent;
+    font-size: 1.2rem;
+}
+
+.mw-calendar-header strong {
+    min-width: 160px;
+    text-align: center;
+}
+
+.mw-calendar-header input {
+    margin-left: auto;
+    width: 220px;
+    border: 1px solid var(--mw-border);
+    padding: 4px 8px;
+}
+
+.mw-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(58px, 74px));
+    justify-content: center;
+    gap: 0;
+    padding: 18px 12px 12px;
+}
+
+.mw-calendar-weekday {
+    padding: 4px;
+    color: var(--mw-muted);
+    text-align: center;
+}
+
+.mw-calendar-day {
+    position: relative;
+    aspect-ratio: 1;
+    border: 1px solid var(--mw-border);
+    background: #fff;
+    text-align: right;
+}
+
+.mw-calendar-day.today {
+    background: #dfe5eb;
+}
+
+.mw-calendar-day.muted {
+    opacity: .25;
+}
+
+.mw-calendar-day i {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #58ad78;
+}
+
+.mw-calendar-sections h2 {
+    margin: 0;
+    padding: 8px;
+    border-top: 1px solid var(--mw-border);
+    border-bottom: 1px solid var(--mw-border);
+    font-size: 1rem;
+}
+
+.mw-scheduled-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+    padding: 14px;
+}
+
+.mw-scheduled-card,
+.mw-settings-row {
+    display: grid;
+    gap: 5px;
+    padding: 0 10px 10px;
+    border: 1px solid var(--mw-border);
+    background: #fff;
+}
+
+.mw-scheduled-card strong {
+    margin: 0 -10px 4px;
+    padding: 3px 8px;
+    color: #fff;
+    background: #5cb3d3;
+    text-align: center;
+}
+
+.mw-scheduled-card span {
+    font-weight: 700;
+}
+
+.mw-scheduled-card small {
+    color: var(--mw-muted);
+}
+
+.mw-scheduled-card b {
+    padding-top: 8px;
+    border-top: 1px solid var(--mw-border);
+    text-align: center;
+    font-weight: 500;
+}
+
+.mw-scheduled-card b.negative {
+    color: #dc3545;
+}
+
+.mw-scheduled-card b.positive {
+    color: #65a76d;
+}
+
+.mw-panel {
+    height: 100%;
+    background: #fff;
+}
+
+.mw-panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--mw-border);
+    font-weight: 700;
+}
+
+.mw-settings {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    height: calc(100% - 49px);
+    min-height: 0;
+}
+
+.mw-settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    border-right: 1px solid var(--mw-border);
+}
+
+.mw-settings-content {
+    padding: 12px;
+    min-height: 0;
+    overflow: auto;
+}
+
+.mw-settings-checks {
+    display: grid;
+    gap: 10px;
+}
+
+@media (max-width: 920px) {
+    .mw-moneywiz-standalone {
+        overflow: auto;
+    }
+
+    .moneywiz-mode {
+        min-height: 100vh;
+        height: auto;
+    }
+
+    .mw-shell,
+    .mw-accounts-module,
+    .mw-settings {
+        grid-template-columns: 1fr;
+    }
+
+    .mw-rail {
+        flex-direction: row;
+    }
+
+    .mw-shell,
+    .mw-workspace,
+    .mw-accounts-module {
+        min-height: auto;
+        height: auto;
+        overflow: visible;
+    }
+
+    .mw-sidebar {
+        max-height: 340px;
+    }
+
+    .mw-register,
+    .mw-calendar {
+        min-height: 620px;
+    }
+
+    .mw-register-header,
+    .mw-register-footer {
+        flex-wrap: wrap;
+    }
+
+    .mw-register-header .form-control,
+    .mw-calendar-header input {
+        max-width: none;
+        width: 100%;
+    }
+
+    .mw-date-controls {
+        flex-wrap: wrap;
+    }
+
+    .mw-transaction-row,
+    .mw-transaction-main {
+        grid-template-columns: 1fr;
+    }
+
+    .mw-transaction-amount {
+        text-align: left;
+    }
+
+    .mw-calendar-grid {
+        grid-template-columns: repeat(7, minmax(38px, 1fr));
+    }
+}

@@ -482,10 +482,12 @@ Route::group(
     ],
     static function (): void {
         Route::get('', ['uses' => 'ShowController@index', 'as' => 'index']);
+        Route::post('', ['uses' => 'StoreController@store', 'as' => 'store']);
         Route::get('{objectGroup}', ['uses' => 'ShowController@show', 'as' => 'show']);
         Route::put('{objectGroup}', ['uses' => 'UpdateController@update', 'as' => 'update']);
         Route::delete('{objectGroup}', ['uses' => 'DestroyController@destroy', 'as' => 'delete']);
 
+        Route::get('{objectGroup}/accounts', ['uses' => 'ListController@accounts', 'as' => 'accounts']);
         Route::get('{objectGroup}/piggy-banks', ['uses' => 'ListController@piggyBanks', 'as' => 'piggy-banks']);
         Route::get('{objectGroup}/bills', ['uses' => 'ListController@bills', 'as' => 'bills']);
     }

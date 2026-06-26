@@ -25,7 +25,6 @@ declare(strict_types=1);
 namespace FireflyIII\Repositories\ObjectGroup;
 
 use FireflyIII\Models\ObjectGroup;
-use FireflyIII\Models\PiggyBank;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupInterface;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupTrait;
 use Illuminate\Support\Collection;
@@ -45,6 +44,7 @@ class ObjectGroupRepository implements ObjectGroupRepositoryInterface, UserGroup
 
         /** @var ObjectGroup $group */
         foreach ($all as $group) {
+            $group->accounts()->sync([]);
             $group->piggyBanks()->sync([]);
             $group->bills()->sync([]);
             $group->delete();
@@ -66,13 +66,9 @@ class ObjectGroupRepository implements ObjectGroupRepositoryInterface, UserGroup
 
     public function destroy(ObjectGroup $objectGroup): void
     {
-        $list = $objectGroup->piggyBanks;
-
-        /** @var PiggyBank $piggy */
-        foreach ($list as $piggy) {
-            $piggy->objectGroups()->sync([]);
-            $piggy->save();
-        }
+        $objectGroup->accounts()->sync([]);
+        $objectGroup->bills()->sync([]);
+        $objectGroup->piggyBanks()->sync([]);
         $objectGroup->delete();
     }
 
@@ -80,11 +76,16 @@ class ObjectGroupRepository implements ObjectGroupRepositoryInterface, UserGroup
     {
         return $this->user
             ->objectGroups()
-            ->with(['piggyBanks', 'bills'])
+            ->with(['accounts', 'piggyBanks', 'bills'])
             ->orderBy('order', 'ASC')
             ->orderBy('title', 'ASC')
             ->get()
         ;
+    }
+
+    public function getAccounts(ObjectGroup $objectGroup): Collection
+    {
+        return $objectGroup->accounts()->orderBy('order', 'ASC')->orderBy('name', 'ASC')->get();
     }
 
     public function getBills(ObjectGroup $objectGroup): Collection

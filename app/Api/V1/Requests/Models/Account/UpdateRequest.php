@@ -65,6 +65,8 @@ class UpdateRequest extends FormRequest
             'opening_balance_date'    => ['opening_balance_date', 'convertDateTime'],
             'cc_type'                 => ['credit_card_type', 'convertString'],
             'cc_monthly_payment_date' => ['monthly_payment_date', 'convertDateTime'],
+            'object_group_id'         => ['object_group_id', 'convertInteger'],
+            'object_group_title'      => ['object_group_title', 'convertString'],
             'notes'                   => ['notes', 'stringWithNewlines'],
             'interest'                => ['interest', 'convertString'],
             'interest_period'         => ['interest_period', 'convertString'],
@@ -108,6 +110,17 @@ class UpdateRequest extends FormRequest
             'account_role'         => sprintf('in:%s|nullable|required_if:type,asset', $accountRoles),
             'credit_card_type'     => sprintf('in:%s|nullable|required_if:account_role,ccAsset', $ccPaymentTypes),
             'monthly_payment_date' => ['date', 'nullable', 'required_if:account_role,ccAsset', 'required_if:credit_card_type,monthlyFull'],
+            'object_group_id'      => [
+                'numeric',
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $objectGroupId = (int) $value;
+                    if ($objectGroupId > 0 && 0 === auth()->user()->objectGroups()->whereKey($objectGroupId)->count()) {
+                        $fail('validation.belongs_user')->translate();
+                    }
+                },
+            ],
+            'object_group_title'   => ['min:1', 'max:1024', 'nullable'],
             'liability_type'       => ['required_if:type,liability', 'in:loan,debt,mortgage'],
             'liability_direction'  => ['required_if:type,liability', 'in:credit,debit'],
             'interest'             => ['required_if:type,liability', 'min:0', 'max:100', 'numeric'],

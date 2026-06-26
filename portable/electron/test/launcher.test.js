@@ -10,10 +10,11 @@ const launcherScript = path.join(repoRoot, 'portable', 'scripts', 'launch-portab
 test('clickable launcher bat delegates to the portable PowerShell launcher', () => {
   const content = fs.readFileSync(launcherBat, 'utf8');
 
-  assert.match(content, /Firefly III Portable Launcher/);
+  assert.match(content, /Start Firefly III Portable\.vbs/);
   assert.match(content, /portable\\scripts\\launch-portable\.ps1/);
   assert.match(content, /-ExecutionPolicy Bypass/);
-  assert.match(content, /pause/);
+  assert.match(content, /-WindowStyle Hidden/);
+  assert.doesNotMatch(content, /pause/);
 });
 
 test('PowerShell launcher installs runtimes and starts the Electron wrapper', () => {
@@ -35,6 +36,16 @@ test('PowerShell launcher installs runtimes and starts the Electron wrapper', ()
   assert.match(content, /public\\v1\\js\\app\.js/);
   assert.match(content, /public\\v1\\js\\app_vue\.js/);
   assert.match(content, /public\\build\\manifest\.json/);
+});
+
+test('PowerShell launcher rebuilds v2 assets when required manifest entries are missing', () => {
+  const content = fs.readFileSync(launcherScript, 'utf8');
+
+  assert.match(content, /function Test-ViteManifestEntries/);
+  assert.match(content, /src\/boot\/bootstrap\.js/);
+  assert.match(content, /src\/layout\/interactions\.js/);
+  assert.match(content, /src\/pages\/moneywiz\/index\.js/);
+  assert.match(content, /Vite manifest is missing required entries/);
 });
 
 test('PowerShell launcher expands extracted runtime files with wildcard Path copy', () => {

@@ -6,6 +6,13 @@
         </a>
     </li>
 
+    <li class="{{ activeRouteStrict('moneywiz.index') }}">
+        <a href="{{ route('moneywiz.index') }}">
+            <em class="fa fa-bolt fa-fw"></em>
+            <span>MoneyWiz Mode</span>
+        </a>
+    </li>
+
     <li class="{{ activeRouteStrict('search.index') }} visible-xs hidden-sm hidden-md hidden-lg">
         <a href="{{ route('search.index') }}">
             <em class="fa fa-search fa-fw"></em>

@@ -30,7 +30,9 @@ use FireflyIII\Exceptions\FireflyException;
 use FireflyIII\Models\Account;
 use FireflyIII\Models\AccountType;
 use FireflyIII\Models\Location;
+use FireflyIII\Models\ObjectGroup;
 use FireflyIII\Repositories\Account\AccountRepositoryInterface;
+use FireflyIII\Repositories\ObjectGroup\CreatesObjectGroups;
 use FireflyIII\Services\Internal\Support\AccountServiceTrait;
 use FireflyIII\Support\Facades\Preferences;
 use FireflyIII\Support\Facades\Steam;
@@ -44,6 +46,7 @@ use Illuminate\Support\Facades\Log;
 class AccountUpdateService
 {
     use AccountServiceTrait;
+    use CreatesObjectGroups;
 
     protected AccountRepositoryInterface $accountRepository;
     protected array $validAssetFields;
@@ -83,6 +86,7 @@ class AccountUpdateService
         $oldData['account_number'] = $this->accountRepository->getMetaValue($account, 'account_number');
         $account                   = $this->updateAccount($account, $data);
         $account                   = $this->updateAccountOrder($account, $data);
+        $this->syncObjectGroup($account, $data);
 
         // find currency, or use default currency instead.
         if (array_key_exists('currency_id', $data) || array_key_exists('currency_code', $data)) {
@@ -323,5 +327,43 @@ class AccountUpdateService
         }
         Log::debug('Final new array is', $new);
         Preferences::setForUser($account->user, 'frontpageAccounts', $new);
+    }
+
+    private function syncObjectGroup(Account $account, array $data): void
+    {
+        $hasObjectGroupId    = array_key_exists('object_group_id', $data);
+        $hasObjectGroupTitle = array_key_exists('object_group_title', $data);
+
+        if ($hasObjectGroupId) {
+            $objectGroupId = (int) ($data['object_group_id'] ?? 0);
+            if ($objectGroupId > 0) {
+                $objectGroup = $this->findObjectGroupById($objectGroupId);
+                if ($objectGroup instanceof ObjectGroup) {
+                    $account->objectGroups()->sync([$objectGroup->id]);
+                }
+
+                return;
+            }
+
+            $account->objectGroups()->sync([]);
+
+            return;
+        }
+
+        if ($hasObjectGroupTitle) {
+            $objectGroupTitle = trim((string) ($data['object_group_title'] ?? ''));
+            if ('' !== $objectGroupTitle) {
+                $objectGroup = $this->findOrCreateObjectGroup($objectGroupTitle);
+                if ($objectGroup instanceof ObjectGroup) {
+                    $account->objectGroups()->sync([$objectGroup->id]);
+                }
+
+                return;
+            }
+
+            $account->objectGroups()->sync([]);
+
+            return;
+        }
     }
 }

@@ -81,6 +81,14 @@
             <em class="fa-solid fa-landmark fa-fw me-2"></em>
             {{ __('firefly.create_new_liabilities') }}
         </a>
+        <a href="{{ route('moneywiz.index', ['new' => 'account']) }}" class="dropdown-item">
+            <em class="fa-solid fa-plus fa-fw me-2"></em>
+            Create MoneyWiz account
+        </a>
+        <a href="{{ route('moneywiz.index', ['new' => 'group']) }}" class="dropdown-item">
+            <em class="fa-solid fa-folder-plus fa-fw me-2"></em>
+            Create MoneyWiz group
+        </a>
         <div class="dropdown-divider"></div>
 
         <!-- budget, category, piggy -->

@@ -73,6 +73,8 @@ class StoreRequest extends FormRequest
             'opening_balance_date'    => $this->getCarbonDate('opening_balance_date'),
             'cc_type'                 => $this->convertString('credit_card_type'),
             'cc_monthly_payment_date' => $this->convertString('monthly_payment_date'),
+            'object_group_id'         => $this->convertInteger('object_group_id'),
+            'object_group_title'      => $this->convertString('object_group_title'),
             'notes'                   => $this->stringWithNewlines('notes'),
             'interest'                => $this->convertString('interest'),
             'interest_period'         => $this->convertString('interest_period'),
@@ -115,6 +117,17 @@ class StoreRequest extends FormRequest
             'account_role'         => sprintf('nullable|in:%s|required_if:type,asset', $accountRoles),
             'credit_card_type'     => sprintf('nullable|in:%s|required_if:account_role,ccAsset', $ccPaymentTypes),
             'monthly_payment_date' => ['nullable', 'date', 'required_if:account_role,ccAsset', 'required_if:credit_card_type,monthlyFull'],
+            'object_group_id'      => [
+                'numeric',
+                'nullable',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $objectGroupId = (int) $value;
+                    if ($objectGroupId > 0 && 0 === auth()->user()->objectGroups()->whereKey($objectGroupId)->count()) {
+                        $fail('validation.belongs_user')->translate();
+                    }
+                },
+            ],
+            'object_group_title'   => ['min:1', 'max:1024', 'nullable'],
             'liability_type'       => ['nullable', 'required_if:type,liability', 'required_if:type,liabilities', 'in:loan,debt,mortgage'],
             'liability_amount'     => ['required_with:liability_start_date', new IsValidPositiveAmount()],
             'liability_start_date' => ['required_with:liability_amount', 'date'],

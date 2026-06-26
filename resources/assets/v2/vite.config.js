@@ -64,6 +64,9 @@ export default defineConfig(({command, mode, isSsrBuild, isPreview}) => {
                     // accounts
                     'src/pages/accounts/index.js',
 
+                    // MoneyWiz mode
+                    'src/pages/moneywiz/index.js',
+
                     // administrations
                     'src/pages/administrations/index.js',
                     'src/pages/administrations/create.js',

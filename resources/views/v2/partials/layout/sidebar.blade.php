@@ -22,11 +22,17 @@
             <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu"
                 data-accordion="false">
                 <li class="nav-item menu-open">
-                    <a href="{{ route('index') }}" class="nav-link active">
+                    <a href="{{ route('index') }}" class="nav-link @if(request()->routeIs('index')) active @endif">
                         <em class="nav-icon fa-solid fa-gauge-high"></em>
                         <p>
                             {{ __('firefly.dashboard')  }}
                         </p>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ route('moneywiz.index') }}" class="nav-link @if(request()->routeIs('moneywiz.*')) active @endif">
+                        <em class="nav-icon fa-solid fa-bolt"></em>
+                        <p>MoneyWiz Mode</p>
                     </a>
                 </li>
                 <li class="nav-header">{{ strtoupper(__('firefly.financial_control'))  }}</li>
