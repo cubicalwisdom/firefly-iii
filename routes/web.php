@@ -166,15 +166,10 @@ Route::group(
     static function (): void {
         Route::get('/', ['uses' => 'HomeController@index', 'as' => 'index']);
         Route::get('/moneywiz', ['uses' => 'MoneyWiz\IndexController@index', 'as' => 'moneywiz.index']);
-        Route::get('/moneywiz/accounts-data', ['uses' => 'MoneyWiz\AccountDataController@index', 'as' => 'moneywiz.accounts.index']);
-        Route::post('/moneywiz/accounts', ['uses' => 'MoneyWiz\AccountDataController@storeAccount', 'as' => 'moneywiz.accounts.store']);
-        Route::patch('/moneywiz/accounts/order', ['uses' => 'MoneyWiz\AccountDataController@reorderAccounts', 'as' => 'moneywiz.accounts.order']);
-        Route::patch('/moneywiz/accounts/{account}', ['uses' => 'MoneyWiz\AccountDataController@updateAccount', 'as' => 'moneywiz.accounts.update']);
-        Route::delete('/moneywiz/accounts/{account}', ['uses' => 'MoneyWiz\AccountDataController@destroyAccount', 'as' => 'moneywiz.accounts.destroy']);
-        Route::post('/moneywiz/groups', ['uses' => 'MoneyWiz\AccountDataController@storeGroup', 'as' => 'moneywiz.groups.store']);
-        Route::patch('/moneywiz/groups/order', ['uses' => 'MoneyWiz\AccountDataController@reorderGroups', 'as' => 'moneywiz.groups.order']);
-        Route::patch('/moneywiz/groups/{objectGroup}', ['uses' => 'MoneyWiz\AccountDataController@updateGroup', 'as' => 'moneywiz.groups.update']);
-        Route::delete('/moneywiz/groups/{objectGroup}', ['uses' => 'MoneyWiz\AccountDataController@destroyGroup', 'as' => 'moneywiz.groups.destroy']);
+        Route::get('/moneywiz/archive/accounts-data', ['uses' => 'MoneyWiz\ArchiveController@accounts', 'as' => 'moneywiz.archive.accounts']);
+        Route::get('/moneywiz/archive/transactions', ['uses' => 'MoneyWiz\ArchiveController@transactions', 'as' => 'moneywiz.archive.transactions']);
+        Route::get('/moneywiz/archive/layout-preferences', ['uses' => 'MoneyWiz\ArchiveController@layoutPreferences', 'as' => 'moneywiz.archive.layout-preferences']);
+        Route::put('/moneywiz/archive/layout-preferences', ['uses' => 'MoneyWiz\ArchiveController@saveLayoutPreferences', 'as' => 'moneywiz.archive.layout-preferences.save']);
         Route::get('/flash', ['uses' => 'DebugController@testFlash', 'as' => 'test-flash']);
         Route::get('/home', ['uses' => 'HomeController@index', 'as' => 'home']);
         Route::post('/daterange', ['uses' => 'HomeController@dateRange', 'as' => 'daterange']);

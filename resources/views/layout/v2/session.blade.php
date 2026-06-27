@@ -68,7 +68,7 @@
 <body class="login-page bg-body-secondary">
 <div class="login-box">
     <div class="login-logo">
-        <img src="images/logo-session.png" width="68" height="100" alt="Firefly III Logo" title="Firefly III" /><br>
+        <img src="images/logo-session.png" width="96" height="96" alt="Firefly III Logo" title="Firefly III" /><br>
         <a href='{{ route('index')  }}'><b>Firefly</b> III</a> </div>
     @yield('content')
 

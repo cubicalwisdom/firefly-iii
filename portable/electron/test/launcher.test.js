@@ -6,6 +6,7 @@ const test = require('node:test');
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const launcherBat = path.join(repoRoot, 'Start Firefly III Portable.bat');
 const launcherScript = path.join(repoRoot, 'portable', 'scripts', 'launch-portable.ps1');
+const electronMain = path.join(repoRoot, 'portable', 'electron', 'src', 'main.js');
 
 test('clickable launcher bat delegates to the portable PowerShell launcher', () => {
   const content = fs.readFileSync(launcherBat, 'utf8');
@@ -53,4 +54,11 @@ test('PowerShell launcher expands extracted runtime files with wildcard Path cop
 
   assert.match(content, /Copy-Item -Path \(Join-Path \$extractedPhp\.DirectoryName '\*'\)/);
   assert.match(content, /Copy-Item -Path \(Join-Path \$extractedNode\.DirectoryName '\*'\)/);
+});
+
+test('Electron main window uses bundled app icon assets', () => {
+  const content = fs.readFileSync(electronMain, 'utf8');
+
+  assert.match(content, /icon: path\.join\(__dirname, '\.\.', 'assets'/);
+  assert.match(content, /process\.platform === 'win32' \? 'icon\.ico' : 'icon\.png'/);
 });

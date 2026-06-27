@@ -1,3 +1,5 @@
+> Superseded on 2026-06-28 by the MoneyWiz read-only archive pivot. MoneyWiz Mode no longer writes to Firefly APIs or stores MoneyWiz archive data in Firefly tables. The current target is a read-only archive SQLite snapshot at `portable-data/archive/moneywiz-readonly.sqlite` plus layout preferences at `portable-data/archive/moneywiz-layout-preferences.json`.
+
 # MoneyWiz Mode Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -2017,6 +2019,91 @@ Run:
 git add handover.md
 git commit -m "Document MoneyWiz mode verification" -m "Assisted-by: GPT-5 via Codex"
 ```
+
+## 2026-06-27 User Feedback Backlog
+
+Do not implement these items until the user confirms the full batch is ready to fix. These are follow-up requirements from MoneyWiz visual comparison screenshots and the pasted Firefly account API payload.
+
+Implementation status: fixed in the current working tree after the user confirmed with "fix it". `Set as Pending` is mapped to Firefly's native unreconciled state by setting all split lines to `reconciled: false`; Firefly does not have a separate first-class pending transaction state in this code path.
+
+### Feedback Item 1: Sidebar Net Worth And Liabilities Footer
+
+**Observed:** The bottom-left sidebar area is empty in MoneyWiz Mode, while MoneyWiz shows a compact footer with Net Worth and Liabilities totals.
+
+**Known data points:**
+
+- The pasted account payload exposes `current_balance`, `currency_code`, `account_role`, `object_group_title`, and `include_net_worth`.
+- The sample payload groups currently sum to:
+  - Current Accounts: `3992760.01`
+  - Loans: `-6889312.75`
+  - Credit Card: `-110780.44`
+  - Track: `2276585.47`
+  - Archive: `168807.60`
+  - R CC: `0.00`
+  - Ara CC: `2702.23`
+- The attachment snapshot does not exactly match the screenshot totals, so implementation must derive the formula from live Firefly data and confirm whether MoneyWiz treats loan, credit-card, track, archive, and `include_net_worth=false` accounts differently.
+
+- [ ] Add a bottom sidebar footer below the account groups.
+- [ ] Display Net Worth and Liabilities in the same compact two-row style as MoneyWiz.
+- [ ] Use Firefly account data and `include_net_worth` consistently.
+- [ ] Confirm the Liabilities definition before coding: absolute value of negative included balances, loan/credit-card group total, or another MoneyWiz-specific rule.
+- [ ] Add tests for the net-worth/liability calculation helper before wiring it to the UI.
+- [ ] Verify desktop and mobile sidebar layout so the footer does not cover account rows.
+
+### Feedback Item 2: Transaction Register Running Balance Column
+
+**Observed:** The current MoneyWiz Mode register shows transaction details and transaction amount, but it does not show the per-row balance column MoneyWiz has on the right.
+
+- [ ] Add a right-side running balance column to the account transaction register.
+- [ ] Preserve the existing transaction amount column separately from the running balance column.
+- [ ] Calculate balances in account order for the selected date range, including older transactions needed to compute the opening balance for the visible range.
+- [ ] Define behavior for filtered/search results: either show the real account running balance at each transaction date or clearly keep the full-account running balance while filtering rows.
+- [ ] Add tests for debit, credit, transfer, and same-day ordering cases.
+- [ ] Verify the bottom selected-account balance still matches the account current balance.
+
+### Feedback Item 3: Options Menu Parity
+
+**Observed:** MoneyWiz row Options includes `Edit`, `Delete`, `Set as Pending`, and `Make Scheduled`. MoneyWiz Mode currently lacks `Set as Pending`, and `Make Scheduled` only routes to the Firefly recurring transaction page.
+
+- [ ] Add `Set as Pending` to the row Options menu if Firefly has a safe status field or tag-based equivalent.
+- [ ] If Firefly has no native pending status, document the proposed mapping before implementation and get user confirmation.
+- [ ] Keep `Edit` and `Delete` behavior unchanged.
+- [ ] Rework `Make Scheduled` so it pre-fills or safely transforms the selected transaction into a recurring transaction workflow instead of only navigating to a generic page.
+- [ ] Add browser smoke coverage for the full Options menu.
+
+### Feedback Item 4: Recurring Transaction Submit Error
+
+**Observed:** Choosing recurring transaction opens Firefly's recurring transaction page, but submitting shows a raw JSON/error page instead of a successful result or recoverable validation message.
+
+**Initial evidence:**
+
+- Screenshot title: `Create new recurring transaction >> Recurring transaction`.
+- Screenshot body shows raw JSON-like account fields such as `primary_currency_code`, `current_balance_date`, and `updated_at`.
+- The pasted attachment contains a large account API payload, not the full recurring submit exception trace.
+
+- [ ] Reproduce the recurring submit from MoneyWiz Mode with the same selected transaction.
+- [ ] Capture the request URL, method, form payload, response status, and server log entry.
+- [ ] Determine whether the issue is bad query-string prefill, missing recurrence form fields, Firefly validation, or an exception page rendering raw JSON.
+- [ ] Fix the recurring transaction entry path only after the root cause is known.
+- [ ] Add a Home/Dashboard recovery path so users are not trapped on raw error pages.
+
+### Feedback Item 5: Desktop Menu Home/Dashboard Recovery
+
+**Observed:** The Electron menu has File, Edit, View, Window, Help, but no Home/Dashboard action. The user wants a way to return to the dashboard even from an error page.
+
+- [ ] Add a Home or Dashboard item to the desktop app menu.
+- [ ] Place it under File and/or View after checking the current Electron menu conventions.
+- [ ] Route it to the Firefly dashboard/home URL without relying on the current page state.
+- [ ] Add or update portable/Electron menu tests if the desktop wrapper has test coverage.
+- [ ] Verify the action works from `/moneywiz`, Firefly recurring pages, and a raw error page.
+
+### Feedback Batch Verification
+
+- [ ] Run the focused backend tests for any new calculation/API helpers.
+- [ ] Run the v2 frontend test/build command used for MoneyWiz Mode.
+- [ ] Run the portable desktop test command if Electron menu code changes.
+- [ ] Browser-test MoneyWiz Mode on desktop dimensions matching the provided screenshots.
+- [ ] Verify no real database import or destructive transaction action runs without explicit user approval.
 
 ## Completion Criteria
 

@@ -382,7 +382,36 @@ Remaining gate before real import:
 
 - 7,915 MoneyWiz transaction rows are outside the current converter's importable subset and need review. These are mainly zero-amount rows, transfer counterpart rows, and unsupported investment-style rows.
 - Per-account MoneyWiz-vs-Firefly balance comparison is still pending.
+
+## 2026-06-28 MoneyWiz Read-Only Archive Pivot
+
+- MoneyWiz Mode is now a read-only archive browser backed by `portable-data/archive/moneywiz-readonly.sqlite`.
+- Layout-only state is stored at `portable-data/archive/moneywiz-layout-preferences.json`.
+- Firefly's main SQLite database remains the active finance database and must not receive MoneyWiz archive accounts, groups, transactions, categories, tags, or recurrences.
+- MoneyWiz UI keeps read-only account browsing, date range, search, running balance, net worth/liabilities, expand/collapse, and layout-only rearrange.
+- MoneyWiz UI disables accounting writes: account/group create/edit/delete, transaction create/edit/delete/duplicate, set pending, make scheduled, adjust balance, and recurrence actions.
+- Fresh archive import on 2026-06-28 from `C:\Users\rcgok\AppData\Local\SilverWiz\MoneyWiz\moneywiz-release.db`: `accounts=140`, `transactions=24539`, `net_worth=-2868519.82`, `liabilities=10574284.8`, `balance_mismatches=0`.
+- Verification commands: `portable/runtime/php/php.exe vendor/bin/phpunit --no-coverage tests/unit/Support/MoneyWizArchive/MoneyWizLayoutPreferencesTest.php tests/unit/Support/MoneyWizArchive/MoneyWizArchiveImporterTest.php tests/unit/Support/MoneyWizArchive/MoneyWizArchiveRepositoryTest.php tests/integration/Http/Controllers/MoneyWiz/ArchiveControllerTest.php`, `npm --workspace resources/assets/v2 test`, `npm --workspace resources/assets/v2 run build`.
+
+## 2026-06-28 Firefly Reset And Fresh MoneyWiz Archive Import
+
+- Backed up the pre-reset active files to `portable-data/backups/reset-20260628-014020/`.
+- Replaced `portable-data/database/firefly.sqlite` with a brand-new initialized SQLite database using `firefly-iii:create-database`, `migrate --seed --force --no-interaction`, `firefly-iii:laravel-passport-keys`, and `firefly-iii:upgrade-database`.
+- Confirmed Firefly user/finance tables are empty after reset: `users=0`, `accounts=0`, `object_groups=0`, `transaction_journals=0`, `transactions=0`, `categories=0`, `tags=0`.
+- Removed the previous active MoneyWiz archive DB and layout preferences, then re-imported from current MoneyWiz source `C:\Users\rcgok\AppData\Local\SilverWiz\MoneyWiz\moneywiz-release.db`.
+- Fresh archive result after the opening-balance correction: `accounts=140`, `transactions=24539`, `net_worth=-2868519.82`, `liabilities=10574284.8`, `balance_mismatches=0`, `missing_account_transactions=0`.
 - Do not write to `portable-data\database\firefly.sqlite` until the user confirms target DB/profile and replacement strategy.
+
+## 2026-06-28 MoneyWiz Opening Balance Correction
+
+- Root cause for visible account-balance deltas: the archive importer stored `current_balance` as `SUM(Transactions.Amount)` and ignored `Accounts.OpeningBalance`.
+- Correct archive formula is now `current_balance = Accounts.OpeningBalance + SUM(Transactions.Amount)`.
+- Transaction running balances now start from each account's `OpeningBalance`.
+- The archive `balance_mismatches` audit now compares `current_balance` against `opening_balance + transaction sum`, not transaction sum alone.
+- Backed up the pre-correction archive to `portable-data/backups/moneywiz-archive-opening-balance-20260628-035934/`.
+- Re-imported from current MoneyWiz source `C:\Users\rcgok\AppData\Local\SilverWiz\MoneyWiz\moneywiz-release.db`.
+- Verification result: `source_accounts=140`, `archive_accounts=140`, `archive_transactions=24539`, `formula_mismatches=0`, `networth_archive=-2868519.82`, `current_accounts_total=4108308.54`.
+- Firefly main DB remained unchanged by the archive re-import: `portable-data/database/firefly.sqlite` last write stayed `28-06-2026 03:49:16`.
 
 Launcher change in the same session:
 

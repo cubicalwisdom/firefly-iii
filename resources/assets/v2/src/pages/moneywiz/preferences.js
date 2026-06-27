@@ -1,21 +1,15 @@
-import Preferences from '../../api/v1/preferences/index.js';
-
-const api = new Preferences();
-const preferenceName = 'moneywiz_mode';
+import {loadArchiveLayoutPreferences, saveArchiveLayoutPreferences} from './api.js';
 
 export const defaultMoneyWizPreferences = {
+    version: 1,
     selectedAccountId: null,
     collapsedGroups: {},
-    skippedRecurrences: {},
+    groupOrder: [],
+    accountOrder: {},
+    transactionDateMode: 'range',
+    dateStart: null,
+    dateEnd: null,
     showRunningBalance: true,
-    showPlusMinus: true,
-    separateIncomeExpenseColumns: false,
-    quickEntryLayout: {
-        fields: ['account', 'amount', 'description', 'tags', 'category', 'date'],
-        showTime: false,
-        showNotes: false,
-        showAttachments: false,
-    },
 };
 
 function mergePreferences(value = {}) {
@@ -26,23 +20,20 @@ function mergePreferences(value = {}) {
             ...defaultMoneyWizPreferences.collapsedGroups,
             ...(value.collapsedGroups ?? {}),
         },
-        skippedRecurrences: {
-            ...defaultMoneyWizPreferences.skippedRecurrences,
-            ...(value.skippedRecurrences ?? {}),
-        },
-        quickEntryLayout: {
-            ...defaultMoneyWizPreferences.quickEntryLayout,
-            ...(value.quickEntryLayout ?? {}),
+        groupOrder: Array.isArray(value.groupOrder) ? value.groupOrder : [],
+        accountOrder: {
+            ...defaultMoneyWizPreferences.accountOrder,
+            ...(value.accountOrder ?? {}),
         },
     };
 }
 
 export function loadMoneyWizPreferences() {
-    return api.getByName(preferenceName)
-        .then(response => mergePreferences(response.data.data.attributes.data ?? {}))
+    return loadArchiveLayoutPreferences()
+        .then(response => mergePreferences(response ?? {}))
         .catch(() => mergePreferences());
 }
 
 export function saveMoneyWizPreferences(value) {
-    return api.postByName(preferenceName, value);
+    return saveArchiveLayoutPreferences(value).then(response => mergePreferences(response ?? value));
 }

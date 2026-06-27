@@ -1,11 +1,12 @@
 const path = require('node:path');
 
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, Menu, shell } = require('electron');
 
 const { createHealthCheckError, createPhaseError } = require('./boot-diagnostics');
 const { renderErrorPage } = require('./error-page');
 const { buildPortableEnv, preparePortableData } = require('./first-run');
 const { installNavigationPolicy } = require('./navigation-policy');
+const { installApplicationMenu } = require('./menu');
 const { createPaths } = require('./paths');
 const { pickPort } = require('./ports');
 const { resolvePhpRuntime } = require('./runtime');
@@ -24,6 +25,7 @@ function createWindow() {
     height: 900,
     minWidth: 960,
     minHeight: 640,
+    icon: path.join(__dirname, '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -97,7 +99,7 @@ async function boot() {
   let phpPath = null;
 
   if (!mainWindow) {
-    mainWindow = createWindow();
+  mainWindow = createWindow();
   }
 
   try {
@@ -145,6 +147,7 @@ async function boot() {
     laravelProcess.markStartupCompleted();
     currentAppUrl = appUrl;
     installNavigationPolicy(mainWindow, appUrl, shell);
+    installApplicationMenu({ Menu, appUrl, getMainWindow: () => mainWindow });
     await mainWindow.loadURL(appUrl);
   } catch (error) {
     if (isIntentionalShutdown) {
@@ -168,9 +171,10 @@ app.on('activate', () => {
     return;
   }
 
-  mainWindow = createWindow();
+    mainWindow = createWindow();
   if (currentAppUrl) {
     installNavigationPolicy(mainWindow, currentAppUrl, shell);
+    installApplicationMenu({ Menu, appUrl: currentAppUrl, getMainWindow: () => mainWindow });
     mainWindow.loadURL(currentAppUrl).catch((error) => {
       showErrorPage(error).catch(console.error);
     });

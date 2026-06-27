@@ -5,8 +5,11 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {fetchAllPages} from '../src/pages/moneywiz/pagination.js';
-import {findAccount, groupAccounts, sumPrimaryBalances} from '../src/pages/moneywiz/state.js';
-import {buildEntryPayload, normalizeTransactionGroups} from '../src/pages/moneywiz/transactions.js';
+import {findAccount, groupAccounts, summarizePortfolio, sumPrimaryBalances} from '../src/pages/moneywiz/state.js';
+import {
+    applyRunningBalances,
+    normalizeTransactionGroups,
+} from '../src/pages/moneywiz/transactions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
@@ -50,53 +53,6 @@ test('normalizeTransactionGroups keeps all split lines on the editable row', () 
     assert.equal(rows[0].group_title, 'Groceries split');
 });
 
-test('buildEntryPayload preserves untouched split lines when editing one journal', () => {
-    const payload = buildEntryPayload({
-        mode: 'edit',
-        transactionJournalId: 100,
-        type: 'withdrawal',
-        source_name: 'Checking',
-        destination_name: 'Store',
-        amount: '12.34',
-        description: 'Updated groceries',
-        tagsText: 'food,home',
-        category_name: 'Household',
-        date: '2026-06-26',
-        originalTransactions: [
-            {
-                transaction_journal_id: '100',
-                type: 'withdrawal',
-                date: '2026-06-25T00:00:00+00:00',
-                amount: '10.00',
-                source_name: 'Checking',
-                destination_name: 'Store',
-                description: 'Groceries',
-                category_name: 'Food',
-                tags: ['old'],
-            },
-            {
-                transaction_journal_id: '101',
-                type: 'withdrawal',
-                date: '2026-06-25T00:00:00+00:00',
-                amount: '5.00',
-                source_name: 'Checking',
-                destination_name: 'Store',
-                description: 'Supplies',
-                category_name: 'Supplies',
-                tags: ['keep'],
-            },
-        ],
-    });
-
-    assert.equal(payload.transactions.length, 2);
-    assert.deepEqual(payload.transactions.map(transaction => transaction.transaction_journal_id), ['100', '101']);
-    assert.equal(payload.transactions[0].amount, '12.34');
-    assert.equal(payload.transactions[0].description, 'Updated groceries');
-    assert.deepEqual(payload.transactions[0].tags, ['food', 'home']);
-    assert.equal(payload.transactions[1].amount, '5.00');
-    assert.equal(payload.transactions[1].description, 'Supplies');
-});
-
 test('groupAccounts carries primary balances for mixed-currency totals', () => {
     const groups = groupAccounts([
         {
@@ -129,6 +85,60 @@ test('groupAccounts carries primary balances for mixed-currency totals', () => {
     assert.deepEqual(sumPrimaryBalances(groups), {amount: '930', currencyCode: 'INR'});
 });
 
+test('summarizePortfolio totals included net worth and absolute liabilities', () => {
+    const groups = groupAccounts([
+        {
+            id: '1',
+            attributes: {
+                name: 'Checking',
+                order: 1,
+                current_balance: '100.00',
+                currency_code: 'INR',
+                primary_currency_code: 'INR',
+                include_net_worth: true,
+            },
+        },
+        {
+            id: '2',
+            attributes: {
+                name: 'Credit card',
+                order: 2,
+                current_balance: '-40.00',
+                currency_code: 'INR',
+                primary_currency_code: 'INR',
+                include_net_worth: true,
+            },
+        },
+        {
+            id: '3',
+            attributes: {
+                name: 'Tracking only',
+                order: 3,
+                current_balance: '-900.00',
+                currency_code: 'INR',
+                primary_currency_code: 'INR',
+                include_net_worth: false,
+            },
+        },
+    ], {}, []);
+
+    assert.deepEqual(summarizePortfolio(groups), {
+        netWorth: {amount: '60', currencyCode: 'INR'},
+        liabilities: {amount: '40', currencyCode: 'INR'},
+    });
+});
+
+test('applyRunningBalances keeps amount and running balance as separate columns', () => {
+    const rows = applyRunningBalances([
+        {id: 1, amount: '-50.00', currency_code: 'INR'},
+        {id: 2, amount: '100.00', currency_code: 'INR'},
+        {id: 3, amount: '-30.00', currency_code: 'INR'},
+    ], '20.00', 'INR', (amount, currencyCode) => `${currencyCode} ${amount}`);
+
+    assert.deepEqual(rows.map(row => row.running_balance), ['20', '70', '-30']);
+    assert.deepEqual(rows.map(row => row.display_running_balance), ['INR 20', 'INR 70', 'INR -30']);
+});
+
 test('fetchAllPages reads every available page by default', async () => {
     const seenPages = [];
     const response = await fetchAllPages(async params => {
@@ -144,8 +154,28 @@ test('fetchAllPages reads every available page by default', async () => {
     assert.equal(seenPages.at(-1), 45);
 });
 
-test('MoneyWiz new group button calls openGroupModal without passing the click event', () => {
+test('MoneyWiz API helper does not call Firefly write endpoints', () => {
+    const api = fs.readFileSync(path.join(repoRoot, 'resources/assets/v2/src/pages/moneywiz/api.js'), 'utf8');
+
+    assert.doesNotMatch(api, /api\.post\('\/api\/v1\/transactions'/);
+    assert.doesNotMatch(api, /api\.put\(`\/api\/v1\/transactions/);
+    assert.doesNotMatch(api, /api\.delete\(`\/api\/v1\/transactions/);
+    assert.doesNotMatch(api, /moneyWizPost\('/);
+    assert.doesNotMatch(api, /moneyWizPatch\('/);
+    assert.match(api, /\/moneywiz\/archive\/accounts-data/);
+    assert.match(api, /\/moneywiz\/archive\/transactions/);
+    assert.match(api, /\/moneywiz\/archive\/layout-preferences/);
+});
+
+test('MoneyWiz UI keeps write actions disabled in archive mode', () => {
     const blade = fs.readFileSync(path.join(repoRoot, 'resources/views/v2/moneywiz/index.blade.php'), 'utf8');
 
-    assert.match(blade, /@click\.stop="openGroupModal\(\)"/);
+    assert.doesNotMatch(blade, /openGroupModal/);
+    assert.doesNotMatch(blade, /openAccountModal/);
+    assert.doesNotMatch(blade, /duplicateTransaction/);
+    assert.doesNotMatch(blade, /deleteTransaction/);
+    assert.doesNotMatch(blade, /setTransactionPending/);
+    assert.doesNotMatch(blade, /makeScheduled/);
+    assert.match(blade, /Read-only archive/);
+    assert.match(blade, /display_running_balance/);
 });

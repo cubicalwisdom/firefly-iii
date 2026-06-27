@@ -1,3 +1,5 @@
+> Superseded on 2026-06-28 by the MoneyWiz read-only archive pivot. MoneyWiz Mode no longer writes to Firefly APIs or stores MoneyWiz archive data in Firefly tables. The current target is a read-only archive SQLite snapshot at `portable-data/archive/moneywiz-readonly.sqlite` plus layout preferences at `portable-data/archive/moneywiz-layout-preferences.json`.
+
 # MoneyWiz Mode For Firefly - Design
 
 Date: 2026-06-25

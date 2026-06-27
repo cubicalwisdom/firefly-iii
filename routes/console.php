@@ -21,3 +21,19 @@
  */
 
 declare(strict_types=1);
+
+use FireflyIII\Support\MoneyWizArchive\MoneyWizArchiveImporter;
+use Illuminate\Support\Facades\Artisan;
+
+Artisan::command('moneywiz:import-archive {source : Path to the MoneyWiz SQLite database}', function (MoneyWizArchiveImporter $importer, string $source): int {
+    $summary = $importer->import($source);
+
+    $this->info('MoneyWiz archive imported to portable-data/archive/moneywiz-readonly.sqlite');
+    $this->line(sprintf('Accounts: %s', $summary['accounts']));
+    $this->line(sprintf('Transactions: %s', $summary['transactions']));
+    $this->line(sprintf('Net worth: %s', $summary['net_worth']));
+    $this->line(sprintf('Liabilities: %s', $summary['liabilities']));
+    $this->line(sprintf('Balance mismatches: %s', $summary['balance_mismatches']));
+
+    return 0;
+})->purpose('Import a MoneyWiz SQLite database into the separate read-only MoneyWiz archive snapshot.');

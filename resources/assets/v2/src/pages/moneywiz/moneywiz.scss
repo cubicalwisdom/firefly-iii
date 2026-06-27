@@ -102,10 +102,17 @@
 }
 
 .mw-sidebar {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     min-width: 0;
-    overflow: auto;
+    overflow: hidden;
     background: var(--mw-sidebar);
     color: var(--mw-sidebar-text);
+}
+
+.mw-sidebar-scroll {
+    min-height: 0;
+    overflow: auto;
 }
 
 .mw-sidebar-header,
@@ -188,6 +195,15 @@
     gap: 2px;
 }
 
+.mw-readonly-badge {
+    flex: 0 0 auto;
+    padding: 3px 6px;
+    border: 1px solid rgb(255 255 255 / 18%);
+    color: #dbe4ef;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
 .mw-sidebar-tools button,
 .mw-disclosure {
     width: 28px;
@@ -206,6 +222,25 @@
 .mw-account-row:hover,
 .mw-group-header:hover {
     background: var(--mw-sidebar-dark);
+}
+
+.mw-sidebar-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 10px 14px 12px;
+    border-top: 1px solid rgb(255 255 255 / 10%);
+    background: #414c59;
+    font-size: .9rem;
+}
+
+.mw-sidebar-summary span,
+.mw-sidebar-summary strong {
+    min-width: 0;
+}
+
+.mw-sidebar-summary strong {
+    text-align: right;
 }
 
 .mw-register,
@@ -299,14 +334,14 @@
 
 .mw-transaction-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     border-bottom: 1px solid var(--mw-border);
 }
 
 .mw-transaction-main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 120px 140px;
+    grid-template-columns: minmax(0, 1fr) 120px 140px 140px;
     gap: 12px;
     border: 0;
     padding: 8px;
@@ -335,8 +370,14 @@
     display: block;
 }
 
-.mw-transaction-amount {
+.mw-transaction-amount,
+.mw-transaction-balance {
     text-align: right;
+}
+
+.mw-transaction-balance {
+    color: #4b5563;
+    font-weight: 600;
 }
 
 .mw-transaction-row[data-type="withdrawal"] .mw-transaction-amount {

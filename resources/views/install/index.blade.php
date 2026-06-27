@@ -68,7 +68,7 @@
 <body class="container bg-body-secondary">
 <div class="row">
     <div class="col mt-3">
-        <img src="images/logo-session.png" width="68" height="100" alt="Firefly III Logo" title="Firefly III"/><br>
+        <img src="images/logo-session.png" width="96" height="96" alt="Firefly III Logo" title="Firefly III"/><br>
     </div>
 </div>
 <div class="row">
